@@ -2,10 +2,9 @@
 
 <img width="472" height="249" alt="gamelistmanager" src="https://github.com/user-attachments/assets/d57bc076-e36c-46e7-9116-8d3793fe283d" />
 
+A robust, cross platform ([Windows](https://www.microsoft.com/en-us/software-download/windows11)/[Linux](https://www.kernel.org/)) desktop application for viewing and editing [EmulationStation](https://titania.emulationstation.org/) ([Batocera](https://batocera.org/)/[Retrobat](https://www.retrobat.org/en/)) and [EmulationStation Desktop-Edition](https://es-de.org/) gamelist XML files. Includes a fully configurable scraper services for metadata and artwork.  Built on Avalonia UI and targeting Windows and Linux.  
 
-A robust, cross platform (Windows/Linux) desktop application for viewing and editing EmulationStation (Batocera/Retrobat) and EmulationStation Desktop-Edition gamelist XML files.  Includes a fully configurable scraper services for metadata and artwork.  Built on Avalonia UI and targeting Windows and Linux.  
-
-Check out my retro inspired shootemup game, Cinderwing!  -> https://github.com/RobG66/Cinderwing-Game
+Check out my retro inspired shootemup game, [Cinderwing](https://github.com/RobG66/Cinderwing-Game)!
 
 If you find this program useful, please consider supporting its continued development.  
 
@@ -58,13 +57,13 @@ If you find this program useful, please consider supporting its continued develo
 - Missing-game reports compare DAT titles with filenames in the loaded gamelist, including parent/clone filters; ROM files are not modified
 
 ### Batocera Remote Management
-- Remote SSH commands
-- Network drive mapping to Batocera shares
+- Remote [SSH](https://en.wikipedia.org/wiki/SSH) commands
+- Network drive mapping to [Batocera](https://batocera.org/) shares
 - Check system version and available updates
-- Control EmulationStation — restart, reboot, or shutdown remotely
+- Control [EmulationStation](https://titania.emulationstation.org/) — restart, reboot, or shutdown remotely
 
 ### Interface
-- Cross-platform — runs natively on **Windows** and **Linux**
+- Cross-platform — runs natively on [**Windows**](https://www.microsoft.com/en-us/software-download/windows11) and [**Linux**](https://www.kernel.org/)
 - Built-in image and video preview
 - Drag and drop media from disk or web browser
 - Multiple color themes
@@ -73,16 +72,16 @@ If you find this program useful, please consider supporting its continued develo
 - Recent files history and quick system switching
 
 ## Compatibility
-Gamelist Manager is designed to work with any system running EmulationStation that stores its
+Gamelist Manager is designed to work with any system running [EmulationStation](https://titania.emulationstation.org/) that stores its
 data in the standard `gamelist.xml` format. ES-DE is now supported!
 
 ## Documentation
 
- Documentation is currently a work in progress.  However, the program is design to be intuitive and easy to use.
+Documentation is currently a work in progress.  However, the program is design to be intuitive and easy to use.
 
 ## Requirements
 
 | Platform | Requirement |
 |----------|-------------|
-| Windows | None - self-contained single executable, no install needed |
-| Linux | libmpv required for video preview (see LINUX.md) |
+| [Windows](https://www.microsoft.com/en-us/software-download/windows11) | None - self-contained single executable, no install needed |
+| [Linux](https://www.kernel.org/) | libmpv required for video preview (see LINUX.md) |
