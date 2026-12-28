@@ -8,7 +8,6 @@ namespace Gamelist_Manager.Models
     {
         public string Name { get; init; } = string.Empty;
         public bool RequiresAuthentication { get; init; }
-        public bool SupportsBatchProcessing { get; init; }
         public bool ArcadeOnly { get; init; }
         public int DefaultThreads { get; init; } = 1;
     }
@@ -19,7 +18,6 @@ namespace Gamelist_Manager.Models
         {
             Name = "ArcadeDB",
             RequiresAuthentication = false,
-            SupportsBatchProcessing = true,
             ArcadeOnly = true,
             DefaultThreads = 1
         };
@@ -28,7 +26,6 @@ namespace Gamelist_Manager.Models
         {
             Name = "EmuMovies",
             RequiresAuthentication = true,
-            SupportsBatchProcessing = false,
             ArcadeOnly = false,
             DefaultThreads = 2
         };
@@ -37,7 +34,6 @@ namespace Gamelist_Manager.Models
         {
             Name = "ScreenScraper",
             RequiresAuthentication = true,
-            SupportsBatchProcessing = false,
             ArcadeOnly = false,
             DefaultThreads = 1
         };

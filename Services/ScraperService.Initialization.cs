@@ -39,7 +39,7 @@ namespace Gamelist_Manager.Services
 
             if (scraperName == ScraperRegistry.ScreenScraper.Name)
             {
-                var (success, maxThreads) = await AuthenticateScreenScraperAsync();
+                var (success, maxThreads) = await AuthenticateScreenScraperAsync(cancellationToken);
                 if (!success) return false;
 
                 baseParameters.MaxConcurrency = maxThreads;
@@ -102,7 +102,8 @@ namespace Gamelist_Manager.Services
                 MixSource = ResolveSource(scraperConfig, scraperName, nameof(ScraperParameters.MixSource), currentSystem),
                 WheelSource = ResolveSource(scraperConfig, scraperName, nameof(ScraperParameters.WheelSource), currentSystem),
                 CacheFolder = Path.Combine(AppContext.BaseDirectory, "cache", scraperName, currentSystem),
-                ScrapeNamesLanguageFirst = scraperConfig.GetScraperBoolSetting(scraperName, "NamesLanguageFirst"),
+                NamePriority = scraperName == ScraperRegistry.ScreenScraper.Name
+                    ? SettingsState.Instance.ScreenScraperNamePriority : GameNamePriority.RomRegion,
                 ScrapeMediaRegionFirst = scraperConfig.GetScraperBoolSetting(scraperName, "MediaRegionFirst"),
                 ScrapeAnyMedia = scraperConfig.GetScraperBoolSetting(scraperName, "AnyMedia"),
                 ScrapeEnglishGenreOnly = scraperConfig.GetScraperBoolSetting(scraperName, "GenreEnglish"),
@@ -163,7 +164,7 @@ namespace Gamelist_Manager.Services
             return (success, success ? accessToken : null);
         }
 
-        private async Task<(bool Success, int MaxThreads)> AuthenticateScreenScraperAsync()
+        private async Task<(bool Success, int MaxThreads)> AuthenticateScreenScraperAsync(CancellationToken cancellationToken)
         {
             var creds = CredentialHelper.GetCredentials(ScraperRegistry.ScreenScraper.Name);
             if (string.IsNullOrEmpty(creds.UserName))
@@ -173,7 +174,8 @@ namespace Gamelist_Manager.Services
             }
 
             Log("Verifying ScreenScraper credentials...");
-            var (success, maxThreads, error) = await CreateScreenScraper().AuthenticateAsync(creds.UserName, creds.Password);
+            var api = CreateScreenScraper();
+            var (success, maxThreads, error) = await api.AuthenticateAsync(creds.UserName, creds.Password, cancellationToken);
             if (!success) Log(error);
             return (success, success ? maxThreads : 0);
         }

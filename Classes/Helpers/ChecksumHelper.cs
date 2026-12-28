@@ -1,26 +1,13 @@
 ﻿using System;
 using System.IO;
 using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Gamelist_Manager.Classes.Helpers
 {
     internal static class ChecksumHelper
     {
-        public static string CalculateMd5(string filePath)
-        {
-            try
-            {
-                using var md5 = MD5.Create();
-                using var stream = File.OpenRead(filePath);
-                var hash = md5.ComputeHash(stream);
-                return Convert.ToHexString(hash);
-            }
-            catch
-            {
-                return string.Empty;
-            }
-        }
-
         private static readonly uint[] CrcTable = CreateCrcTable();
 
         private static uint[] CreateCrcTable()
@@ -41,30 +28,31 @@ namespace Gamelist_Manager.Classes.Helpers
             return table;
         }
 
-        public static string CalculateCrc32(string filePath)
+        public static async Task<(string Md5, string Crc32)> CalculateChecksumsAsync(
+            string filePath, CancellationToken cancellationToken)
         {
             try
             {
-                uint crc = 0xFFFFFFFF;
-
-                using var stream = File.OpenRead(filePath);
-                var buffer = new byte[8192];
-                int bytesRead;
-
-                while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) > 0)
+                cancellationToken.ThrowIfCancellationRequested();
+                using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+                await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
+                    FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                var buffer = new byte[65536];
+                uint crc = uint.MaxValue;
+                int count;
+                while ((count = await stream.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
                 {
-                    for (var i = 0; i < bytesRead; i++)
-                    {
-                        crc = (crc >> 1) ^ CrcTable[(crc ^ buffer[i]) & 0xFF];
-                    }
+                    md5.AppendData(buffer, 0, count);
+                    for (int i = 0; i < count; i++)
+                        crc = (crc >> 8) ^ CrcTable[(crc ^ buffer[i]) & 0xFF];
                 }
 
-                crc ^= 0xFFFFFFFF;
-                return crc.ToString("X8");
+                return (Convert.ToHexString(md5.GetHashAndReset()), (~crc).ToString("X8"));
             }
-            catch
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or NotSupportedException)
             {
-                return string.Empty;
+                // As before, unavailable checksums allow a filename/size lookup.
+                return (string.Empty, string.Empty);
             }
         }
     }

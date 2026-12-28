@@ -2,6 +2,13 @@ using System.Collections.Generic;
 
 namespace Gamelist_Manager.Models
 {
+    public enum GameNamePriority
+    {
+        RomRegion,
+        SelectedLanguage,
+        PrimaryRegion
+    }
+
     public class ScraperParameters
     {
         public ScraperParameters ShallowClone() => (ScraperParameters)MemberwiseClone();
@@ -9,7 +16,6 @@ namespace Gamelist_Manager.Models
         public string ScraperName { get; set; } = "";
         public int LogVerbosity { get; set; }
         public int MaxConcurrency { get; set; } = 1;
-        public bool BatchProcessing { get; set; }
         public Dictionary<string, List<string>> EmuMoviesMediaLists { get; set; } = new();
         public bool SkipMD5 { get; set; }
         public string? RomFilePath { get; set; }
@@ -33,7 +39,7 @@ namespace Gamelist_Manager.Models
         public bool OverwriteName { get; set; }
         public bool ScrapeEnglishGenreOnly { get; set; }
         public bool ScrapeAnyMedia { get; set; }
-        public bool ScrapeNamesLanguageFirst { get; set; }
+        public GameNamePriority NamePriority { get; set; }
         public bool ScrapeMediaRegionFirst { get; set; }
         public bool OverwriteMedia { get; set; }
         public bool OverwriteMetadata { get; set; }
@@ -51,6 +57,6 @@ namespace Gamelist_Manager.Models
         public List<string>? ElementsToScrape { get; set; }
         public Dictionary<string, string>? MediaPaths { get; set; }
         public Dictionary<string, (string Suffix, bool IsSuffixEnabled)>? MediaSuffixes { get; set; }
-        public Dictionary<string, HashSet<string>>? ExistingMediaFiles { get; set; }
+        public IReadOnlyDictionary<string, IReadOnlySet<string>>? ExistingMediaFiles { get; set; }
     }
 }

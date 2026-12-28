@@ -1,8 +1,8 @@
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Gamelist_Manager.Classes.Helpers;
 using Gamelist_Manager.Models;
 using System;
 using System.Collections.Generic;
@@ -21,6 +21,8 @@ public partial class SystemPickerItem : ObservableObject
 {
     #region Properties
 
+    internal const int LogoDecodeWidth = 216;
+
     public string Name { get; init; } = string.Empty;
     public string FolderPath { get; init; } = string.Empty;
     public Bitmap? Logo { get; init; }
@@ -36,10 +38,10 @@ public partial class SystemPickerItem : ObservableObject
 
     public string GameCountText => GameCount switch
     {
-        -1 => string.Empty,
-        0 => "empty",
+        -1 => HasGamelist ? "Counting…" : "No gamelist",
+        0 => "Empty",
         1 => "1 game",
-        _ => $"{GameCount} games"
+        _ => $"{GameCount:N0} games"
     };
 
     #endregion
@@ -82,7 +84,10 @@ public partial class GamelistPickerViewModel : ObservableObject
 
     public ObservableCollection<SystemPickerItem> FilteredSystems { get; } = [];
     public string ConfirmButtonText { get; }
-    public string SubtitleText { get; }
+    public bool HasNoMatches => FilteredSystems.Count == 0;
+    public string SystemCountText => FilteredSystems.Count == _allSystems.Count
+        ? _allSystems.Count.ToString()
+        : $"{FilteredSystems.Count} / {_allSystems.Count}";
     public bool ShowGamelistBadge { get; }   
     public string RomFolder => SettingsState.Instance.RootRomFolder;
 
@@ -113,14 +118,11 @@ public partial class GamelistPickerViewModel : ObservableObject
 
         foreach (var item in _allSystems)
         {
-            item.LightLogo ??= TryLoadLogoVariant(item.Name, "Light");
-            item.DarkLogo ??= TryLoadLogoVariant(item.Name, "Dark");
+            item.LightLogo ??= SystemLogoLoader.Load(item.Name, SystemPickerItem.LogoDecodeWidth, "Light");
+            item.DarkLogo ??= SystemLogoLoader.Load(item.Name, SystemPickerItem.LogoDecodeWidth, "Dark");
         }
 
         ConfirmButtonText = showAllSystems ? "Create Gamelist" : "Open Gamelist";
-        SubtitleText = showAllSystems
-            ? "Choose a system to create a new gamelist for."
-            : "Choose a system to open.";
         ShowGamelistBadge = showAllSystems;
 
         RefreshFilter();
@@ -179,7 +181,13 @@ public partial class GamelistPickerViewModel : ObservableObject
             FilteredSystems.Add(item);
 
         if (SelectedSystem != null && !FilteredSystems.Contains(SelectedSystem))
+        {
+            SelectedSystem.IsSelected = false;
             SelectedSystem = null;
+        }
+
+        OnPropertyChanged(nameof(SystemCountText));
+        OnPropertyChanged(nameof(HasNoMatches));
     }
 
     #endregion
@@ -233,19 +241,6 @@ public partial class GamelistPickerViewModel : ObservableObject
             item.DarkLogo?.Dispose();
             item.DarkLogo = null;
         }
-    }
-
-    private static Bitmap? TryLoadLogoVariant(string systemName, string themeName)
-    {
-        try
-        {
-            var uri = new Uri($"avares://Gamelist_Manager/Assets/Systems/{themeName}/{systemName}.png");
-            if (!AssetLoader.Exists(uri)) return null;
-
-            using var stream = AssetLoader.Open(uri);
-            return Bitmap.DecodeToWidth(stream, 90);
-        }
-        catch { return null; }
     }
 
     private static int CountGamesInGamelist(string path)

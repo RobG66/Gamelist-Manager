@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Gamelist_Manager.Classes.Helpers;
 using Gamelist_Manager.Models;
 using System;
 using System.Collections.Generic;
@@ -30,6 +31,8 @@ public partial class MainWindowViewModel
 
     #region Public Properties
     [ObservableProperty] private Bitmap? _systemLogo = _defaultLogo.Value;
+    [ObservableProperty] private Bitmap? _lightSystemLogo;
+    [ObservableProperty] private Bitmap? _darkSystemLogo;
     public bool IsMpvMissing => !Gamelist_Manager.Services.MpvService.IsMpvAvailable;
     public bool IsBottomPanelVisible => IsMediaPreviewVisible || IsScraperVisible || IsDatToolVisible;
     public bool IsGridSelectionLocked => IsMediaPreviewVisible && _sessionState.IsScraping;
@@ -63,16 +66,23 @@ public partial class MainWindowViewModel
     partial void OnIsMediaPreviewVisibleChanged(bool value) => RaiseBottomPanelLayoutChanged();
     partial void OnIsDatToolVisibleChanged(bool value) => RaiseBottomPanelLayoutChanged();
 
-    partial void OnSelectedSystemChanged(SystemItem? value)
-    {
-        if (SystemLogo != _defaultLogo.Value)
-        {
-            SystemLogo?.Dispose();
-        }
+    partial void OnSelectedSystemChanged(SystemItem? value) => UpdateSystemLogo(value?.Name);
 
-        SystemLogo = value != null
-            ? TryLoadSystemLogoFullSize(value.Name) ?? _defaultLogo.Value
-            : _defaultLogo.Value;
+    private void UpdateSystemLogo(string? name)
+    {
+        var previous = SystemLogo;
+        var previousLight = LightSystemLogo;
+        var previousDark = DarkSystemLogo;
+
+        SystemLogo = name == null ? _defaultLogo.Value : SystemLogoLoader.Load(name) ?? _defaultLogo.Value;
+        LightSystemLogo = name == null ? null : SystemLogoLoader.Load(name, theme: "Light");
+        DarkSystemLogo = name == null ? null : SystemLogoLoader.Load(name, theme: "Dark");
+
+        // The shared application logo outlives this view model.
+        if (previous != _defaultLogo.Value)
+            previous?.Dispose();
+        previousLight?.Dispose();
+        previousDark?.Dispose();
     }
     #endregion
 

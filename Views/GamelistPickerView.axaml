@@ -5,11 +5,11 @@
         x:Class="Gamelist_Manager.Views.GamelistPickerView"
         x:DataType="viewModels:GamelistPickerViewModel"
         x:CompileBindings="True"
-        Title="System Picker"
+        Title="Systems"
         CanMaximize="False"
         CanMinimize="False"
         MinHeight="500" MinWidth="420"
-        Height="600" Width="620"
+        Height="646" Width="740"
         FontSize="{DynamicResource GlobalFontSize}"
         WindowStartupLocation="CenterOwner"
         CanResize="True">
@@ -18,63 +18,72 @@
         <converters:SystemLogoThemeConverter x:Key="SystemLogoThemeConverter"/>
     </Window.Resources>
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Window.Styles>
+        <Style Selector="Button.TileButton">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderSecondary}"/>
+        </Style>
+        <Style Selector="Button.TileButton:pointerover, Button.TileButton.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentTextBrush}"/>
+        </Style>
+        <Style Selector="Button.TileButton.selected">
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="Button.TileButton.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource StatusBarBackground}"/>
+        </Style>
+    </Window.Styles>
 
-        <!-- Header / Search -->
-        <Border Grid.Row="0"
-                BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-                Padding="12,10">
-            <Grid ColumnDefinitions="*,12,200">
-                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="Select System"
-                               FontSize="{DynamicResource GlobalHeaderFontSize}"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource AccentTextBrush}"/>
-                    <TextBlock Text="{Binding RomFolder}"
-                               FontSize="{DynamicResource GlobalSmallFontSize}"
-                               Opacity="0.6"/>
-                                        
-                    <TextBlock Text="{Binding SubtitleText}"
-                               FontSize="{DynamicResource GlobalSmallFontSize}"
-                               Opacity="0.6"/>
+    <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource TitleBarBackground}">
+        <Border Background="{DynamicResource CardBackground}" Padding="18,14"
+                BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                    <Image Source="/Assets/Icons/gamepad.png" Width="26" Height="26"/>
+                    <TextBlock Text="Systems" FontWeight="Bold" VerticalAlignment="Center"
+                               FontSize="{DynamicResource GlobalHeaderFontSize}"/>
+                    <Border CornerRadius="12" Padding="8,2" Background="{DynamicResource StatusBarBackground}"
+                            VerticalAlignment="Center" ToolTip.Tip="Matching systems out of all available systems">
+                        <TextBlock Text="{Binding SystemCountText}" FontWeight="SemiBold"
+                                   FontSize="{DynamicResource GlobalSmallFontSize}"/>
+                    </Border>
                 </StackPanel>
-                <TextBox x:Name="SearchBox" Grid.Column="2"
-                         Text="{Binding SearchText}"
-                         PlaceholderText="Search systems..."
-                         VerticalAlignment="Center"/>
+                <TextBox x:Name="SearchBox" Grid.Column="1" Width="166" MinHeight="30" CornerRadius="6"
+                         Text="{Binding SearchText}" PlaceholderText="Search systems..." VerticalAlignment="Center">
+                    <TextBox.InnerLeftContent>
+                        <Image Source="/Assets/Icons/find.png" Width="15" Height="15" Margin="8,0,3,0"/>
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+                <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="7">
+                    <Image Source="/Assets/Icons/folder.png" Width="14" Height="14"/>
+                    <TextBlock Grid.Column="1" Text="{Binding RomFolder}" ToolTip.Tip="{Binding RomFolder}"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryTextBrush}"
+                               FontSize="{DynamicResource GlobalSmallFontSize}"/>
+                </Grid>
             </Grid>
         </Border>
 
-        <!-- System Tile Grid -->
-        <ScrollViewer Grid.Row="1"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding FilteredSystems}"
-                          Margin="6,6,6,12">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding FilteredSystems}" Margin="14,14,20,14">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal"/>
+                        <UniformGrid Columns="5" RowSpacing="10" ColumnSpacing="10" SizeChanged="OnGridSizeChanged"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:SystemPickerItem">
-                        <Button Width="110" Height="100"
-                                Margin="4"
-                                Padding="6"
-                                Classes="TileButton"
-                                Classes.selected="{Binding IsSelected}"
+                        <Button Classes="TileButton" Classes.selected="{Binding IsSelected}"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                ToolTip.Tip="{Binding FolderPath}"
                                 Command="{Binding $parent[ItemsControl].((viewModels:GamelistPickerViewModel)DataContext).SelectSystemCommand}"
                                 CommandParameter="{Binding}"
                                 DoubleTapped="OnTileDoubleTapped">
-                            <Grid RowDefinitions="*,Auto,Auto">
-                                <!-- Logo or fallback -->
-                                <Panel Grid.Row="0"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       ClipToBounds="True">
+                            <Grid RowDefinitions="64,Auto,Auto">
+                                <Panel Margin="5,8" ClipToBounds="True">
                                     <Image
-                                           MaxWidth="90" MaxHeight="44"
+                                           MaxWidth="108" MaxHeight="48"
                                            Stretch="Uniform"
                                            IsVisible="{Binding Logo, Converter={x:Static ObjectConverters.IsNotNull}}">
                                         <Image.Source>
@@ -92,81 +101,59 @@
                                            VerticalAlignment="Center"
                                            IsVisible="{Binding Logo, Converter={x:Static ObjectConverters.IsNull}}"/>
                                 </Panel>
-                                <!-- Gamelist exists badge — new gamelist mode only -->
-                                <Border Grid.Row="0" Grid.RowSpan="3"
-                                        CornerRadius="3"
-                                        Padding="3,1"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Top"
-                                        IsHitTestVisible="False"
-                                        Background="{DynamicResource SystemAccentBrush}"
-                                        ZIndex="1">
+                                <Border Grid.Row="1" BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0"
+                                        Padding="6,5,6,7">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                   TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding GameCountText}" TextAlignment="Center"
+                                                   FontSize="{DynamicResource GlobalSmallFontSize}"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Row="2" Background="{DynamicResource StatusBarBackground}"
+                                        Padding="2,3" CornerRadius="0,0,6,6">
                                     <Border.IsVisible>
                                         <MultiBinding Converter="{x:Static BoolConverters.And}">
                                             <Binding Path="HasGamelist"/>
                                             <Binding Path="$parent[ItemsControl].((viewModels:GamelistPickerViewModel)DataContext).ShowGamelistBadge"/>
                                         </MultiBinding>
                                     </Border.IsVisible>
-                                    <TextBlock Text="gamelist exists"
-                                               FontSize="{DynamicResource GlobalTinyFontSize}"
-                                               Foreground="White"
-                                               FontWeight="Bold"/>
+                                    <TextBlock Text="Gamelist exists" TextAlignment="Center"
+                                               FontSize="{DynamicResource GlobalSmallFontSize}"/>
                                 </Border>
-                                <!-- System name -->
-                                <TextBlock Grid.Row="1"
-                                           Text="{Binding Name}"
-                                           FontSize="{DynamicResource GlobalSmallFontSize}"
-                                           FontWeight="SemiBold"
-                                           TextAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"
-                                           HorizontalAlignment="Center"
-                                           Margin="0,3,0,0"/>
-                                <!-- Game count -->
-                                <TextBlock Grid.Row="2"
-                                           Text="{Binding GameCountText}"
-                                           FontSize="{DynamicResource GlobalSmallFontSize}"
-                                           TextAlignment="Center"
-                                           HorizontalAlignment="Center"
-                                           Foreground="{DynamicResource AccentTextBrush}"
-                                           FontWeight="SemiBold"
-                                           Margin="0,1,0,0"/>
+                                <Border Grid.Row="1" IsVisible="{Binding IsSelected}" Width="14" Height="14" CornerRadius="7"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4,-7,4,0"
+                                        Background="{DynamicResource SystemAccentBrush}" IsHitTestVisible="False">
+                                    <PathIcon Data="M0,5 L2,3 L5,6 L11,0 L13,2 L5,10 Z" Width="9" Height="7"
+                                              Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                                </Border>
                             </Grid>
                         </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
-
-        <!-- Footer -->
-        <Border Grid.Row="2"
-                BorderThickness="0,1,0,0"
-                BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-                Padding="12,8">
-            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
-                           Text="A rom folder for the system must exist before it will be available to be selected."
-                           FontSize="{DynamicResource GlobalSmallFontSize}"
-                           FontStyle="Italic"
-                           Opacity="0.6"
-                           TextWrapping="Wrap"
-                           Margin="0,0,0,4"
-                           IsVisible="{Binding ShowGamelistBadge}"/>
-                <TextBlock Grid.Row="1" Grid.Column="0"
-                           Text="{Binding SelectedSystem.Name, StringFormat='Selected: {0}', FallbackValue='No system selected'}"
-                           VerticalAlignment="Center"
-                           FontStyle="Italic"
-                           Opacity="0.7"
-                           FontSize="{DynamicResource GlobalSmallFontSize}"/>
-                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                    <Button Content="Cancel"
-                            Classes="rounded yellow"
-                            Command="{Binding CancelCommand}"/>
-                    <Button Content="{Binding ConfirmButtonText, FallbackValue='Confirm'}"
-                            Classes="rounded green"
-                            Command="{Binding ConfirmCommand}"/>
+        <StackPanel Grid.Row="1" IsVisible="{Binding HasNoMatches}" VerticalAlignment="Center"
+                    HorizontalAlignment="Center" Spacing="6">
+            <Image Source="/Assets/Icons/find.png" Width="32" Height="32" Margin="0,0,0,4"/>
+            <TextBlock Text="No matching systems" TextAlignment="Center" FontWeight="SemiBold"/>
+            <TextBlock Text="Try a different name or clear the search." Foreground="{DynamicResource SecondaryTextBrush}"/>
+        </StackPanel>
+        <Border Grid.Row="2" Background="{DynamicResource CardBackground}" Padding="16,12"
+                BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0">
+            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock Grid.ColumnSpan="2" Text="Only systems with an existing ROM folder are shown."
+                           FontSize="{DynamicResource GlobalSmallFontSize}" TextWrapping="Wrap"
+                           Margin="0,0,0,8" IsVisible="{Binding ShowGamelistBadge}"/>
+                <TextBlock Grid.Row="1" Text="{Binding SelectedSystem.Name, StringFormat='Selected: {0}', FallbackValue='Select a system'}"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Cancel" Padding="14,6" CornerRadius="6" Command="{Binding CancelCommand}"/>
+                    <Button Content="{Binding ConfirmButtonText}" Classes="accent" FontWeight="SemiBold"
+                            Padding="14,6" CornerRadius="6" Command="{Binding ConfirmCommand}"/>
                 </StackPanel>
             </Grid>
         </Border>
-
     </Grid>
 </Window>

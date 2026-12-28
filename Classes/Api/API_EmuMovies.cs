@@ -198,24 +198,8 @@ namespace Gamelist_Manager.Classes.Api
 
         private static string FindString(NormalizedSearchTerms terms, List<string> mediaList)
         {
-            // Ensure cache built once for this media list
-            EmuMoviesTextSearchHelper.EnsureCached(mediaList);
-
-            // First pass: exact filename match (case-insensitive, extension stripped)
-            string? match = EmuMoviesTextSearchHelper.FindExactMatch(terms.RomFileName, mediaList);
-            if (!string.IsNullOrEmpty(match)) return match;
-
-            match = EmuMoviesTextSearchHelper.FindExactMatch(terms.RomName, mediaList);
-            if (!string.IsNullOrEmpty(match)) return match;
-
-            // Second pass: normalized fuzzy match — use pre-normalized terms, no NormalizeText call here
-            match = EmuMoviesTextSearchHelper.FindTextMatchNormalized(terms.NormalizedRomFileName, mediaList);
-            if (!string.IsNullOrEmpty(match)) return match;
-
-            match = EmuMoviesTextSearchHelper.FindTextMatchNormalized(terms.NormalizedRomName, mediaList);
-            if (!string.IsNullOrEmpty(match)) return match;
-
-            return string.Empty;
+            return EmuMoviesTextSearchHelper.FindBestMatch(terms.File, terms.Title, mediaList)
+                ?? string.Empty;
         }
 
         public async Task<(bool Success, string AccessToken, string ErrorMessage)> AuthenticateAsync(string username, string password)
@@ -280,17 +264,14 @@ namespace Gamelist_Manager.Classes.Api
 
     internal readonly struct NormalizedSearchTerms
     {
-        public readonly string RomFileName;
-        public readonly string RomName;
-        public readonly string NormalizedRomFileName;
-        public readonly string NormalizedRomName;
+        public readonly EmuMoviesTextSearchHelper.SearchKeys File;
+        public readonly EmuMoviesTextSearchHelper.SearchKeys Title;
 
         public NormalizedSearchTerms(string romFileName, string romName)
         {
-            RomFileName = romFileName;
-            RomName = romName;
-            NormalizedRomFileName = EmuMoviesTextSearchHelper.GetNormalizedCached(romFileName);
-            NormalizedRomName = EmuMoviesTextSearchHelper.GetNormalizedCached(romName);
+            // The caller has already removed the ROM extension. Periods belong to the title.
+            File = EmuMoviesTextSearchHelper.GetTitleKeys(romFileName);
+            Title = EmuMoviesTextSearchHelper.GetTitleKeys(romName);
         }
     }
 }

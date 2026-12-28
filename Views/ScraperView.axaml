@@ -88,17 +88,17 @@
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Overwrite:" FontWeight="SemiBold" Margin="0,5,15,0"/>
                         <TextBlock Grid.Row="0" Grid.Column="1" Text="Options:" FontWeight="SemiBold" Margin="0,5,0,0"/>
                         <CheckBox Grid.Row="1" Grid.Column="0" Content="Name" IsChecked="{Binding OverwriteName}" Margin="0,4,4,4"
-                                  ToolTip.Tip="Replace existing game names with scraped values"/>
+                                  ToolTip.Tip="When scraping names, replace existing titles with the scraped titles.&#10;Leave unchecked to fill in missing names only."/>
                         <CheckBox Grid.Row="2" Grid.Column="0" Content="Metadata" IsChecked="{Binding OverwriteMetadata}" IsEnabled="{Binding OverwriteMetadataEnabled}" Margin="0,4,4,4"
                                   ToolTip.Tip="Replace existing metadata fields (description, rating, genre, etc.) with scraped values"/>
                         <CheckBox Grid.Row="3" Grid.Column="0" Content="Media" IsChecked="{Binding OverwriteMedia}" Margin="0,4,4,4"
                                   ToolTip.Tip="Replace existing media files (images, videos, etc.) with newly downloaded versions"/>
                         <CheckBox Grid.Row="1" Grid.Column="1" Content="Scrape from cache first" IsChecked="{Binding ScrapeFromCache}" IsEnabled="{Binding ScrapeFromCacheEnabled}" Margin="0,4,4,4"
-                                  ToolTip.Tip="Use locally cached data before making network requests to the scraper source"/>
+                                  ToolTip.Tip="Use saved scraper data first. If a game is missing from the cache,&#10;request it from the provider unless Skip non-cached items is checked."/>
                         <CheckBox Grid.Row="2" Grid.Column="1" Content="Scrape hidden items" IsChecked="{Binding ScrapeHiddenItems}" Margin="0,4,4,4"
                                   ToolTip.Tip="Include games marked as hidden when scraping"/>
                         <CheckBox Grid.Row="3" Grid.Column="1" Content="Skip non-cached items" IsChecked="{Binding SkipNonCachedItems}" IsEnabled="{Binding SkipNonCachedItemsEnabled}" Margin="0,4,4,4"
-                                  ToolTip.Tip="Only scrape games that already have data in the local cache; skip all others"/>
+                                  ToolTip.Tip="Skip games without cached data.&#10;Selected media can still download from links in the cache."/>
                     </Grid>
 
                     <!-- Cache status -->
@@ -393,7 +393,6 @@
                         <TextBlock Grid.Column="2" Text="{Binding TimeRemainingText}" VerticalAlignment="Center" FontSize="{DynamicResource GlobalSmallFontSize}" FontWeight="SemiBold" Margin="8,0,0,0" MinWidth="58"/>
                     </Grid>
 
-
                     <!-- Split log: scrapes left, downloads right -->
                     <Grid ClipToBounds="True">
                         <Grid.Transitions>
@@ -424,7 +423,7 @@
                                                         <TextBlock Grid.Column="0" Text="{Binding Timestamp}" FontSize="{DynamicResource GlobalSmallFontSize}" VerticalAlignment="Center" Margin="0,0,4,0"
                                                                   IsVisible="{Binding $parent[UserControl].DataContext.ShowLogTimestamp}"/>
                                                         <TextBlock Grid.Column="1" Text="{Binding Prefix}" Foreground="{Binding PrefixLevel, Converter={StaticResource LogLevelToBrushConverter}}" FontSize="{DynamicResource GlobalSmallFontSize}" VerticalAlignment="Center"/>
-                                                        <TextBlock Grid.Column="2" Text="{Binding Message}" Foreground="{Binding Level, Converter={StaticResource LogLevelToBrushConverter}}" FontSize="{DynamicResource GlobalSmallFontSize}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Message}" ToolTip.Tip="{Binding Message}" Foreground="{Binding Level, Converter={StaticResource LogLevelToBrushConverter}}" FontSize="{DynamicResource GlobalSmallFontSize}" TextTrimming="CharacterEllipsis"/>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -461,7 +460,7 @@
                                                         <TextBlock Grid.Column="0" Text="{Binding Timestamp}" FontSize="{DynamicResource GlobalSmallFontSize}" VerticalAlignment="Center" Margin="0,0,4,0"
                                                            IsVisible="{Binding $parent[UserControl].DataContext.ShowLogTimestamp}"/> 
                                                         <TextBlock Grid.Column="1" Text="{Binding Prefix}" Foreground="{Binding PrefixLevel, Converter={StaticResource LogLevelToBrushConverter}}" FontSize="{DynamicResource GlobalSmallFontSize}" VerticalAlignment="Center"/>
-                                                        <TextBlock Grid.Column="2" Text="{Binding Message}" Foreground="{Binding Level, Converter={StaticResource LogLevelToBrushConverter}}" FontSize="{DynamicResource GlobalSmallFontSize}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Message}" ToolTip.Tip="{Binding Message}" Foreground="{Binding Level, Converter={StaticResource LogLevelToBrushConverter}}" FontSize="{DynamicResource GlobalSmallFontSize}" TextTrimming="CharacterEllipsis"/>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -481,7 +480,6 @@
 
                 </StackPanel>
             </Border>
-
 
         </Grid>
     </ScrollViewer>

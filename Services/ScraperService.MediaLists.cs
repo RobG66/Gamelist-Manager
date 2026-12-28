@@ -55,7 +55,7 @@ namespace Gamelist_Manager.Services
                     folderCache[folder] = fileSet;
                 }
 
-                var mediaCache = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+                var mediaCache = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase);
                 foreach (var (mediaType, folder) in parameters.MediaPaths)
                 {
                     if (string.IsNullOrEmpty(folder)) continue;

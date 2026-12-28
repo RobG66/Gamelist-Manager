@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Gamelist_Manager.Classes.Helpers
@@ -14,115 +15,96 @@ namespace Gamelist_Manager.Classes.Helpers
             _httpClient = httpClient;
         }
 
-        public async Task<bool> DownloadFile(
+        // Returns null on success. Never include request URLs, headers or credentials in errors.
+        public async Task<string?> DownloadFileAsync(
             bool verify,
             string fileDownloadPath,
             string url,
-            string bearerToken)
+            string bearerToken,
+            CancellationToken cancellationToken)
         {
-            string fileExtension = Path.GetExtension(fileDownloadPath).ToLowerInvariant();
+            cancellationToken.ThrowIfCancellationRequested();
             string? parentFolder = Path.GetDirectoryName(fileDownloadPath);
-
             if (string.IsNullOrEmpty(parentFolder))
-                return false;
+                return "Missing destination folder";
 
-            string tempFilePath = fileDownloadPath + ".tmp";
-
+            // Two rows may target the same name. Each worker owns only its own temporary file.
+            string tempFilePath = $"{fileDownloadPath}.{Guid.NewGuid():N}.tmp";
+            bool committed = false;
             try
             {
-                // Ensure the parent directory exists
-                if (!Directory.Exists(parentFolder))
-                {
-                    Directory.CreateDirectory(parentFolder);
-                }
-
-                // Remove stale temp file if it exists
-                if (File.Exists(tempFilePath))
-                {
-                    try
-                    {
-                        File.Delete(tempFilePath);
-                    }
-                    catch
-                    {
-                        // If we can't delete it, try with a unique name
-                        tempFilePath = $"{fileDownloadPath}.{Guid.NewGuid():N}.tmp";
-                    }
-                }
-
+                Directory.CreateDirectory(parentFolder);
                 using HttpRequestMessage request = new(HttpMethod.Get, url);
-
                 if (!string.IsNullOrEmpty(bearerToken))
                 {
                     request.Headers.Authorization =
                         new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", bearerToken);
                 }
 
-                using HttpResponseMessage response =
-                    await _httpClient.SendAsync(
-                        request,
-                        HttpCompletionOption.ResponseHeadersRead);
-
-                response.EnsureSuccessStatusCode();
-
-                // Download to TEMP file with optimized buffer
-                await using (Stream contentStream = await response.Content.ReadAsStreamAsync())
-                await using (FileStream fileStream = new(
-                    tempFilePath,
-                    FileMode.Create,
-                    FileAccess.Write,
-                    FileShare.None,
-                    bufferSize: 81920, // 80KB buffer for better performance
-                    useAsync: true))
+                using (var response = await _httpClient.SendAsync(
+                    request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
                 {
-                    await contentStream.CopyToAsync(fileStream);
-                    await fileStream.FlushAsync(); // Ensure data is written
-                }
-            }
-            catch
-            {
-                // Clean up temp file on download failure
-                CleanupTempFile(tempFilePath);
-                return false;
-            }
+                    if (!response.IsSuccessStatusCode)
+                        return $"HTTP {(int)response.StatusCode} ({response.StatusCode})";
 
-            // Verify image if requested (only for image files)
-            if (verify && IsImageExtension(fileExtension))
-            {
-                // Check if file exists and has content before verifying
-                if (!File.Exists(tempFilePath))
-                {
-                    return false;
+                    await using var content = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                    await using var file = new FileStream(tempFilePath, FileMode.CreateNew, FileAccess.Write,
+                        FileShare.None, 81920, useAsync: true);
+                    await CopyWithIdleTimeoutAsync(content, file, cancellationToken).ConfigureAwait(false);
+                    await file.FlushAsync(cancellationToken).ConfigureAwait(false);
                 }
 
-                FileInfo fileInfo = new(tempFilePath);
-                if (fileInfo.Length == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+                // Verify image if requested (only for image files)
+                if (verify && IsImageExtension(Path.GetExtension(fileDownloadPath).ToLowerInvariant()))
                 {
-                    CleanupTempFile(tempFilePath);
-                    return false;
+                    if (new FileInfo(tempFilePath).Length == 0)
+                        return "Empty image";
+
+                    string result = ImageHelper.CheckImage(tempFilePath);
+                    if (result != "OK")
+                        return result;
                 }
 
-                // Verify the image
-                string verifyResult = ImageHelper.CheckImage(tempFilePath);
-                if (verifyResult != "OK")
-                {
-                    CleanupTempFile(tempFilePath);
-                    return false;
-                }
-            }
-
-            // Replace existing file atomically
-            try
-            {
+                // Replace existing file atomically
+                cancellationToken.ThrowIfCancellationRequested();
                 File.Move(tempFilePath, fileDownloadPath, overwrite: true);
+                committed = true;
+                return null;
             }
-            catch
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                CleanupTempFile(tempFilePath);
-                return false;
+                // A media timeout must not cause the entire game's API lookup to be retried.
+                return "Download timed out";
             }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return ex.GetType().Name;
+            }
+            finally
+            {
+                if (!committed)
+                    CleanupTempFile(tempFilePath);
+            }
+        }
 
-            return true;
+        private async Task CopyWithIdleTimeoutAsync(Stream content, Stream file, CancellationToken cancellationToken)
+        {
+            // ResponseHeadersRead ends HttpClient's timeout at the headers. Bound each network
+            // read independently so a large video can keep downloading while it makes progress.
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var buffer = new byte[65536];
+            while (true)
+            {
+                idle.CancelAfter(_httpClient.Timeout);
+                int count = await content.ReadAsync(buffer.AsMemory(), idle.Token).ConfigureAwait(false);
+                idle.CancelAfter(Timeout.InfiniteTimeSpan);
+                if (count == 0)
+                    return;
+
+                await file.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+            }
         }
 
         private static void CleanupTempFile(string tempFilePath)

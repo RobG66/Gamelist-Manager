@@ -15,18 +15,15 @@ namespace Gamelist_Manager.Classes.Helpers
     {
         private const int MaxCacheEntries = 50;
 
-        private static readonly Dictionary<List<string>, Dictionary<string, string>> CachedNormalizedLists
-            = new Dictionary<List<string>, Dictionary<string, string>>(ReferenceEqualityComparer.Instance);
-
-        private static readonly Dictionary<List<string>, Dictionary<string, string>> CachedExactLists
-            = new Dictionary<List<string>, Dictionary<string, string>>(ReferenceEqualityComparer.Instance);
+        private static readonly Dictionary<List<string>, Lazy<MediaIndex>> CachedLists
+            = new(ReferenceEqualityComparer.Instance);
 
         private static readonly LinkedList<List<string>> CacheUsageOrder = new LinkedList<List<string>>();
         private static readonly Lock CacheLock = new Lock();
 
-        // Cache for normalized search terms — pays NormalizeText cost once per unique input
-        private static readonly ConcurrentDictionary<string, string> NormalizedSearchCache
-            = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // Cache for normalized search terms — compute all matching passes once per unique input
+        private static readonly ConcurrentDictionary<string, SearchKeys> NormalizedSearchCache
+            = new(StringComparer.Ordinal);
 
         private static readonly HashSet<string> StopWordsSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "the", "a", "an", "and", "in", "of", "on", "at", "for", "by", "to", "is", "it" };
@@ -34,63 +31,60 @@ namespace Gamelist_Manager.Classes.Helpers
         private static readonly Regex BracketRegex = new Regex(@"\([^)]*\)|\[.*?\]", RegexOptions.Compiled);
         private static readonly Regex NonWordRegex = new Regex(@"[\W_]+", RegexOptions.Compiled);
 
-        private static readonly (Regex Pattern, string Replacement)[] RomanNumeralRules =
+        // X is also a literal series name (Mega Man X and Mega Man 10 are different games).
+        private static readonly Dictionary<string, string> RomanNumerals = new(StringComparer.Ordinal)
         {
-            (new Regex(@"\bXIV\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "14"),
-            (new Regex(@"\bXIII\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "13"),
-            (new Regex(@"\bXII\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "12"),
-            (new Regex(@"\bXI\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "11"),
-            (new Regex(@"\bX\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "10"),
-            (new Regex(@"\bIX\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "9"),
-            (new Regex(@"\bVIII\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "8"),
-            (new Regex(@"\bVII\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "7"),
-            (new Regex(@"\bVI\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "6"),
-            (new Regex(@"\bV\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "5"),
-            (new Regex(@"\bIV\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "4"),
-            (new Regex(@"\bIII\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "3"),
-            (new Regex(@"\bII\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "2"),
-            (new Regex(@"\bI\b", RegexOptions.IgnoreCase | RegexOptions.Compiled), "1")
+            ["i"] = "1", ["ii"] = "2", ["iii"] = "3", ["iv"] = "4", ["v"] = "5",
+            ["vi"] = "6", ["vii"] = "7", ["viii"] = "8", ["ix"] = "9",
+            ["xi"] = "11", ["xii"] = "12", ["xiii"] = "13", ["xiv"] = "14"
         };
 
-        public static string NormalizeText(string text)
+        internal readonly record struct SearchKeys(string Exact, string Tagged, string Title, string Relaxed);
+
+        // Only the mixed filename/title helper accepts extensions. The scraper knows
+        // which inputs are files and strips their real extension exactly once.
+        private static readonly HashSet<string> MediaExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
-            if (string.IsNullOrWhiteSpace(text))
-                return string.Empty;
+            ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".svg",
+            ".mp4", ".avi", ".flv", ".mkv", ".mov", ".webm", ".wmv", ".m4v",
+            ".mp3", ".ogg", ".flac", ".wav", ".m4a", ".pdf", ".zip", ".7z"
+        };
 
-            text = text.Normalize(NormalizationForm.FormC);
+        private static string StripMediaExtension(string text) =>
+            MediaExtensions.Contains(Path.GetExtension(text)) ? Path.GetFileNameWithoutExtension(text) : text;
 
-            int underscoreIndex = text.IndexOf('_');
-            if (underscoreIndex > 0)
-            {
-                if (Path.HasExtension(text) || text.AsSpan().IndexOfAnyInRange('0', '9') >= 0)
-                    text = text[..underscoreIndex];
-            }
-
-            text = BracketRegex.Replace(text, string.Empty);
-            text = RemoveDiacritics(text);
-
-            if (text.Contains('.') && Path.GetExtension(text).Length > 1)
-                text = Path.GetFileNameWithoutExtension(text);
-
-            text = NonWordRegex.Replace(text, " ");
-            text = ConvertRomanNumerals(text);
-
-            if (text.Length > 7)
-            {
-                text = string.Join(" ",
-                    text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                        .Where(w => !StopWordsSet.Contains(w)));
-            }
-
-            return text.Replace(" ", string.Empty).Trim().ToLowerInvariant();
-        }
+        public static string NormalizeText(string text) =>
+            string.IsNullOrWhiteSpace(text) ? string.Empty : BuildKeys(StripMediaExtension(text)).Relaxed;
 
         /// <summary>
-        /// Returns a cached normalized form of the input — use this instead of calling
+        /// Returns a cached normalized form of the input - use this instead of calling
         /// NormalizeText directly when the same search term may appear multiple times.
         /// </summary>
-        public static string GetNormalizedCached(string text)
-            => NormalizedSearchCache.GetOrAdd(text, static t => NormalizeText(t));
+        public static string GetNormalizedCached(string text) =>
+            string.IsNullOrWhiteSpace(text) ? string.Empty : GetTitleKeys(StripMediaExtension(text)).Relaxed;
+
+        internal static SearchKeys GetTitleKeys(string title) =>
+            NormalizedSearchCache.GetOrAdd(title, static t => BuildKeys(t));
+
+        private static SearchKeys BuildKeys(string title)
+        {
+            string text = RemoveDiacritics(title).ToLowerInvariant();
+            string bare = BracketRegex.Replace(text, " ");
+            string tagged = bare == text ? string.Empty : NonWordRegex.Replace(text, " ").Trim();
+            // Trim before the length check so a removed region cannot change short titles.
+            string words = NonWordRegex.Replace(bare, " ").Trim();
+            string strict = words.Replace(" ", string.Empty);
+            var relaxed = new StringBuilder(words.Length);
+            foreach (string word in words.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (words.Length > 7 && StopWordsSet.Contains(word))
+                    continue;
+
+                relaxed.Append(RomanNumerals.GetValueOrDefault(word, word));
+            }
+
+            return new(title, tagged, strict, relaxed.Length == 0 ? strict : relaxed.ToString());
+        }
 
         private static string RemoveDiacritics(string text)
         {
@@ -121,107 +115,100 @@ namespace Gamelist_Manager.Classes.Helpers
             }
         }
 
-        private static string ConvertRomanNumerals(string text)
+        private sealed class MediaIndex
         {
-            foreach (var (pattern, replacement) in RomanNumeralRules)
-                text = pattern.Replace(text, replacement);
+            private readonly Dictionary<string, string?> _exact = new(StringComparer.OrdinalIgnoreCase);
+            private readonly Dictionary<string, string?> _tagged = new();
+            private readonly Dictionary<string, string?> _titles = new();
+            private readonly Dictionary<string, string?> _relaxed = new();
 
-            return text;
+            public MediaIndex(List<string> names)
+            {
+                static SearchKeys Keys(string name) => BuildKeys(Path.GetFileNameWithoutExtension(name));
+
+                // Parallelize normalization only. Publish the completed index to all readers.
+                var keys = names.Count > 2000
+                    ? names.AsParallel().AsOrdered().Select(Keys).ToArray()
+                    : names.Select(Keys).ToArray();
+
+                for (int i = 0; i < names.Count; i++)
+                {
+                    Add(_exact, keys[i].Exact, names[i]);
+                    Add(_tagged, keys[i].Tagged, names[i]);
+                    Add(_titles, keys[i].Title, names[i]);
+                    Add(_relaxed, keys[i].Relaxed, names[i]);
+                }
+            }
+
+            // A null value records a tie. Neither list order nor worker timing should
+            // decide which game's artwork to download. Identical repeats are harmless.
+            private static void Add(Dictionary<string, string?> map, string key, string name)
+            {
+                if (key.Length != 0 && !map.TryAdd(key, name) && map[key] != name)
+                    map[key] = null;
+            }
+
+            public string? Exact(string key) => _exact.GetValueOrDefault(key);
+            public string? Relaxed(string key) => _relaxed.GetValueOrDefault(key);
+
+            public string? Find(SearchKeys file, SearchKeys title) =>
+                Exact(file.Exact) ?? Exact(title.Exact)
+                ?? _tagged.GetValueOrDefault(file.Tagged) ?? _tagged.GetValueOrDefault(title.Tagged)
+                ?? _titles.GetValueOrDefault(file.Title) ?? _titles.GetValueOrDefault(title.Title)
+                ?? Relaxed(file.Relaxed) ?? Relaxed(title.Relaxed);
         }
 
-        public static void EnsureCached(List<string> names)
+        private static MediaIndex GetIndex(List<string> names)
         {
+            Lazy<MediaIndex> index;
             lock (CacheLock)
             {
-                if (CachedNormalizedLists.ContainsKey(names))
+                if (CachedLists.TryGetValue(names, out var existing))
                 {
+                    index = existing;
                     CacheUsageOrder.Remove(names);
-                    CacheUsageOrder.AddLast(names);
-                    return;
-                }
-
-                if (CachedNormalizedLists.Count >= MaxCacheEntries)
-                {
-                    var oldest = CacheUsageOrder.First!.Value;
-                    CacheUsageOrder.RemoveFirst();
-                    CachedNormalizedLists.Remove(oldest);
-                    CachedExactLists.Remove(oldest);
-                }
-
-                var exactNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var m in names)
-                {
-                    var key = Path.GetFileNameWithoutExtension(m);
-                    exactNames.TryAdd(key, m);
-                }
-
-                Dictionary<string, string> normalizedNames;
-                if (names.Count > 2000)
-                {
-                    normalizedNames = names
-                        .AsParallel()
-                        .Select(n => new { Original = n, Normalized = NormalizeText(n) })
-                        .GroupBy(x => x.Normalized)
-                        .Select(g => new { g.Key, Value = g.First().Original })
-                        .ToDictionary(x => x.Key, x => x.Value);
                 }
                 else
                 {
-                    normalizedNames = names
-                        .GroupBy(n => NormalizeText(n))
-                        .Select(g => new { g.Key, Value = g.First() })
-                        .ToDictionary(x => x.Key, x => x.Value);
-                }
+                    if (CachedLists.Count >= MaxCacheEntries)
+                    {
+                        CachedLists.Remove(CacheUsageOrder.First!.Value);
+                        CacheUsageOrder.RemoveFirst();
+                    }
 
-                CachedExactLists[names] = exactNames;
-                CachedNormalizedLists[names] = normalizedNames;
+                    index = new Lazy<MediaIndex>(() => new MediaIndex(names));
+                    CachedLists.Add(names, index);
+                }
                 CacheUsageOrder.AddLast(names);
             }
+
+            // Only workers using this list wait for its first build.
+            return index.Value;
         }
 
-        public static string? FindExactMatch(string searchName, List<string> names)
-        {
-            EnsureCached(names);
+        public static void EnsureCached(List<string> names) => _ = GetIndex(names);
 
-            lock (CacheLock)
-            {
-                return CachedExactLists.TryGetValue(names, out var dict) && dict.TryGetValue(searchName, out var original)
-                    ? original
-                    : null;
-            }
-        }
+        internal static string? FindBestMatch(SearchKeys file, SearchKeys title, List<string> names) =>
+            GetIndex(names).Find(file, title);
+
+        public static string? FindExactMatch(string searchName, List<string> names) =>
+            GetIndex(names).Exact(searchName);
 
         /// <summary>
-        /// Standard overload — normalizes searchName internally (cached).
+        /// Standard overload - normalizes searchName internally (cached).
         /// </summary>
         public static string? FindTextMatch(string searchName, List<string> names)
         {
-            EnsureCached(names);
-            string normalized = GetNormalizedCached(searchName);
-
-            lock (CacheLock)
-            {
-                return CachedNormalizedLists.TryGetValue(names, out var dict) && dict.TryGetValue(normalized, out var original)
-                    ? original
-                    : null;
-            }
+            var keys = GetTitleKeys(StripMediaExtension(searchName));
+            return GetIndex(names).Find(keys, keys);
         }
 
         /// <summary>
-        /// Fast overload — accepts an already-normalized search term, skipping NormalizeText entirely.
+        /// Fast overload - accepts an already-normalized search term, skipping NormalizeText entirely.
         /// Use when the caller pre-normalizes search terms (e.g. batch scraping).
         /// </summary>
-        public static string? FindTextMatchNormalized(string normalizedSearchName, List<string> names)
-        {
-            EnsureCached(names);
-
-            lock (CacheLock)
-            {
-                return CachedNormalizedLists.TryGetValue(names, out var dict) && dict.TryGetValue(normalizedSearchName, out var original)
-                    ? original
-                    : null;
-            }
-        }
+        public static string? FindTextMatchNormalized(string normalizedSearchName, List<string> names) =>
+            GetIndex(names).Relaxed(normalizedSearchName);
 
         public static string? FindTextMatchSingle(string searchName, string fileName)
         {
@@ -231,7 +218,7 @@ namespace Gamelist_Manager.Classes.Helpers
             string normalizedSearch = GetNormalizedCached(searchName);
             string normalizedFile = GetNormalizedCached(fileName);
 
-            return string.Equals(normalizedSearch, normalizedFile, StringComparison.OrdinalIgnoreCase)
+            return normalizedSearch.Length > 0 && string.Equals(normalizedSearch, normalizedFile, StringComparison.OrdinalIgnoreCase)
                 ? fileName
                 : null;
         }
@@ -240,8 +227,7 @@ namespace Gamelist_Manager.Classes.Helpers
         {
             lock (CacheLock)
             {
-                CachedNormalizedLists.Clear();
-                CachedExactLists.Clear();
+                CachedLists.Clear();
                 CacheUsageOrder.Clear();
             }
             NormalizedSearchCache.Clear();
@@ -251,8 +237,7 @@ namespace Gamelist_Manager.Classes.Helpers
         {
             lock (CacheLock)
             {
-                CachedNormalizedLists.Remove(names);
-                CachedExactLists.Remove(names);
+                CachedLists.Remove(names);
                 CacheUsageOrder.Remove(names);
             }
         }

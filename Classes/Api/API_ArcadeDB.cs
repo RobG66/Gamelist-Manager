@@ -1,8 +1,9 @@
 using Gamelist_Manager.Models;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
-using System.Linq;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -12,7 +13,7 @@ namespace Gamelist_Manager.Classes.Api
 {
     internal class API_ArcadeDB
     {
-        private const string ApiUrl = "http://adb.arcadeitalia.net/service_scraper.php";
+        private const string ApiUrl = "https://adb.arcadeitalia.net/service_scraper.php";
         private readonly HttpClient _httpClient;
 
         public API_ArcadeDB(HttpClient httpClient)
@@ -20,49 +21,65 @@ namespace Gamelist_Manager.Classes.Api
             _httpClient = httpClient;
         }
 
-        private async Task<(bool Success, string Json, string ErrorMessage)> FetchFromApi(string url, CancellationToken cancellationToken = default)
+        private static async Task<string> ReadJsonAsync(HttpContent content, CancellationToken cancellationToken)
         {
-            try
-            {
-                using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                string json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                return (true, json, string.Empty);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (HttpRequestException ex)
-            {
-                int lastColon = ex.Message.LastIndexOf(':');
-                string reason = lastColon >= 0 ? ex.Message[(lastColon + 1)..].Trim() : ex.Message;
-                return (false, string.Empty, reason);
-            }
-            catch (Exception ex)
-            {
-                return (false, string.Empty, $"Error fetching from API: {ex.Message}");
-            }
+            // Check the payload so missing gzip headers and already decoded responses both work.
+            byte[] bytes = await content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            if (bytes is not [0x1F, 0x8B, ..])
+                return await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+
+            using var input = new MemoryStream(bytes, writable: false);
+            using var gzip = new GZipStream(input, CompressionMode.Decompress);
+            using var decoded = new StreamContent(gzip);
+            decoded.Headers.ContentType = content.Headers.ContentType;
+            const int maxDecodedBytes = 16 * 1024 * 1024;
+            await decoded.LoadIntoBufferAsync(maxDecodedBytes, cancellationToken).ConfigureAwait(false);
+            return await decoded.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        private static void SaveToCache(string json, string cacheFolder, string romName)
+        private async Task<JsonElement?> FetchResultAsync(string query, string romName, CancellationToken cancellationToken)
+        {
+            string url = $"{ApiUrl}?ajax={query}&game_name={Uri.EscapeDataString(romName)}";
+            using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                string request = query == "query_mame_media" ? "media" : "metadata";
+                string retry = response.Headers.RetryAfter is { } after ? $" Retry-After: {after}." : string.Empty;
+                throw new HttpRequestException(
+                    $"HTTP {(int)response.StatusCode} ({request}) {response.ReasonPhrase}. Request URL length: {url.Length}.{retry}",
+                    null, response.StatusCode);
+            }
+            string json = await ReadJsonAsync(response.Content, cancellationToken).ConfigureAwait(false);
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !doc.RootElement.TryGetProperty("result", out var results) ||
+                results.ValueKind != JsonValueKind.Array ||
+                (results.GetArrayLength() > 0 && results[0].ValueKind != JsonValueKind.Object))
+                throw new JsonException($"Invalid ArcadeDB {query} result.");
+
+            return results.GetArrayLength() == 0 ? null : results[0].Clone();
+        }
+
+        private static bool SaveToCache(string json, string cacheFolder, string romName)
         {
             if (string.IsNullOrEmpty(cacheFolder) || string.IsNullOrEmpty(json))
-                return;
+                return false;
 
-            Directory.CreateDirectory(cacheFolder);
             string filePath = Path.Combine(cacheFolder, $"{romName}.json");
             string tmpPath = filePath + ".tmp";
 
             try
             {
+                Directory.CreateDirectory(cacheFolder);
                 File.WriteAllText(tmpPath, json);
                 File.Move(tmpPath, filePath, overwrite: true);
+                return true;
             }
-            catch
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Ignore cache write errors
                 try { File.Delete(tmpPath); } catch { }
+                return false;
             }
         }
 
@@ -187,14 +204,9 @@ namespace Gamelist_Manager.Classes.Api
 
                     case "rating":
                         string ratingStr = GetPropertyValue(element, "rate");
-                        if (int.TryParse(ratingStr, out int rating))
-                        {
-                            // Convert 0-100 to 0.0-1.0 format
-                            if (rating == 100)
-                                result.Data["rating"] = "1";
-                            else if (rating > 0)
-                                result.Data["rating"] = "." + rating.ToString().TrimStart('0');
-                        }
+                        // ArcadeDB uses 0 for unrated and 1-100 for rated games.
+                        if (int.TryParse(ratingStr, out int rating) && rating is >= 1 and <= 100)
+                            result.Data["rating"] = (rating / 100m).ToString(CultureInfo.InvariantCulture);
                         break;
 
                     case "desc":
@@ -286,71 +298,19 @@ namespace Gamelist_Manager.Classes.Api
                 {
                     return (true, ParseGameElement(cached.Value, parameters), messages);
                 }
-
-                if (parameters.SkipNonCached)
-                {
-                    messages.Add($"{romName} not found in cache and skip non-cached enabled");
-                    return (false, new ScrapedGameData(), messages);
-                }
             }
 
-            JsonElement? metadataElement = null;
-            JsonElement? mediaElement = null;
+            if (parameters.SkipNonCached)
+            {
+                messages.Add($"{romName} not found in cache and skip non-cached enabled");
+                return (false, new ScrapedGameData(), messages);
+            }
 
             // Fetch from API - always fetch both metadata and media
             try
             {
-                // Fetch metadata
-                string metadataUrl = $"{ApiUrl}?ajax=query_mame&game_name={Uri.EscapeDataString(romName)}";
-                var (metadataFetched, metadataJson, metadataError) = await FetchFromApi(metadataUrl, cancellationToken);
-
-                if (!metadataFetched)
-                {
-                    messages.Add(string.IsNullOrEmpty(metadataError)
-                        ? $"Failed to retrieve metadata from ArcadeDB for {romName}"
-                        : $"{romName}: {metadataError}");
-                }
-                else
-                {
-                    using var doc = JsonDocument.Parse(metadataJson);
-
-                    if (doc.RootElement.TryGetProperty("result", out var resultArray) &&
-                        resultArray.ValueKind == JsonValueKind.Array)
-                    {
-                        var gameElement = resultArray.EnumerateArray().FirstOrDefault();
-
-                        if (gameElement.ValueKind != JsonValueKind.Undefined)
-                        {
-                            metadataElement = gameElement.Clone();
-                        }
-                    }
-                }
-
-                // Fetch media
-                string mediaUrl = $"{ApiUrl}?ajax=query_mame_media&game_name={Uri.EscapeDataString(romName)}";
-                var (mediaFetched, mediaJson, mediaError) = await FetchFromApi(mediaUrl, cancellationToken);
-
-                if (!mediaFetched)
-                {
-                    messages.Add(string.IsNullOrEmpty(mediaError)
-                        ? $"Failed to retrieve media from ArcadeDB for {romName}"
-                        : $"{romName}: {mediaError}");
-                }
-                else
-                {
-                    using var doc = JsonDocument.Parse(mediaJson);
-
-                    if (doc.RootElement.TryGetProperty("result", out var resultArray) &&
-                        resultArray.ValueKind == JsonValueKind.Array)
-                    {
-                        var gameElement = resultArray.EnumerateArray().FirstOrDefault();
-
-                        if (gameElement.ValueKind != JsonValueKind.Undefined)
-                        {
-                            mediaElement = gameElement.Clone();
-                        }
-                    }
-                }
+                var metadataElement = await FetchResultAsync("query_mame", romName, cancellationToken);
+                var mediaElement = await FetchResultAsync("query_mame_media", romName, cancellationToken);
 
                 // Check if we got at least something
                 if (!metadataElement.HasValue && !mediaElement.HasValue)
@@ -372,6 +332,10 @@ namespace Gamelist_Manager.Classes.Api
                 // Parse the merged element
                 return (true, ParseGameElement(mergedElement, parameters), messages);
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (JsonException ex)
             {
                 messages.Add($"Failed to parse JSON for {romName}: {ex.Message}");
@@ -381,144 +345,6 @@ namespace Gamelist_Manager.Classes.Api
             {
                 messages.Add($"Error scraping {romName}: {ex.Message}");
                 return (false, new ScrapedGameData(), messages);
-            }
-        }
-
-        public async Task<Dictionary<string, ScrapedGameData>> ScrapeArcadeDBBatchAsync(
-            List<string> romFileNames,
-            ScraperParameters parameters,
-            CancellationToken cancellationToken = default)
-        {
-            var results = new Dictionary<string, ScrapedGameData>();
-
-            if (parameters.ElementsToScrape == null || parameters.ElementsToScrape.Count == 0)
-                return results;
-
-            var romNames = romFileNames
-                .Select(Path.GetFileNameWithoutExtension)
-                .Where(name => !string.IsNullOrEmpty(name))
-                .Select(name => name!)
-                .ToList();
-
-            if (romNames.Count == 0)
-                return results;
-
-            // Storage for fetched data
-            var metadataElements = new Dictionary<string, JsonElement>();
-            var mediaElements = new Dictionary<string, JsonElement>();
-
-            try
-            {
-                string gameNameQuery = string.Join(";", romNames.Select(Uri.EscapeDataString));
-
-                // Fetch metadata
-                string metadataUrl = $"{ApiUrl}?ajax=query_mame&game_name={gameNameQuery}";
-                var (metadataFetched, metadataJson, metadataError) = await FetchFromApi(metadataUrl, cancellationToken);
-
-                if (metadataFetched)
-                {
-                    using var doc = JsonDocument.Parse(metadataJson);
-
-                    if (doc.RootElement.TryGetProperty("result", out var resultArray) &&
-                        resultArray.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var gameElement in resultArray.EnumerateArray())
-                        {
-                            string gameName = GetPropertyValue(gameElement, "game_name");
-
-                            if (!string.IsNullOrEmpty(gameName))
-                            {
-                                metadataElements[gameName] = gameElement.Clone();
-                            }
-                        }
-                    }
-                }
-
-                // Fetch media
-                string mediaUrl = $"{ApiUrl}?ajax=query_mame_media&game_name={gameNameQuery}";
-                var (mediaFetched, mediaJson, mediaError) = await FetchFromApi(mediaUrl, cancellationToken);
-
-                if (mediaFetched)
-                {
-                    using var doc = JsonDocument.Parse(mediaJson);
-
-                    if (doc.RootElement.TryGetProperty("result", out var resultArray) &&
-                        resultArray.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var gameElement in resultArray.EnumerateArray())
-                        {
-                            string gameName = GetPropertyValue(gameElement, "game_name");
-
-                            if (!string.IsNullOrEmpty(gameName))
-                            {
-                                mediaElements[gameName] = gameElement.Clone();
-                            }
-                        }
-                    }
-                }
-
-                // Merge and process results for each ROM
-                var allGameNames = new HashSet<string>(metadataElements.Keys);
-                allGameNames.UnionWith(mediaElements.Keys);
-
-                foreach (string gameName in allGameNames)
-                {
-                    JsonElement? metaElem = metadataElements.ContainsKey(gameName)
-                        ? metadataElements[gameName]
-                        : null;
-
-                    JsonElement? mediaElem = mediaElements.ContainsKey(gameName)
-                        ? mediaElements[gameName]
-                        : null;
-
-                    // Merge the two responses
-                    var mergedElement = MergeJsonElements(metaElem, mediaElem);
-
-                    // Save merged result to cache
-                    if (!string.IsNullOrEmpty(parameters.CacheFolder))
-                    {
-                        string mergedJson = JsonSerializer.Serialize(mergedElement);
-                        SaveToCache(mergedJson, parameters.CacheFolder, gameName);
-                    }
-
-                    var gameData = ParseGameElement(mergedElement, parameters);
-                    results[gameName] = gameData;
-                }
-
-                // Mark games that weren't found
-                var foundNames = results.Keys.ToHashSet();
-                foreach (string name in romNames.Where(n => !foundNames.Contains(n)))
-                {
-                    var notFound = new ScrapedGameData();
-                    notFound.Messages.Add($"Game {name} not found in ArcadeDB");
-                    results[name] = notFound;
-                }
-
-                return results;
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (JsonException ex)
-            {
-                foreach (string name in romNames)
-                {
-                    var failResult = new ScrapedGameData();
-                    failResult.Messages.Add($"Failed to parse JSON for {name}: {ex.Message}");
-                    results[name] = failResult;
-                }
-                return results;
-            }
-            catch (Exception ex)
-            {
-                foreach (string name in romNames)
-                {
-                    var failResult = new ScrapedGameData();
-                    failResult.Messages.Add($"Error scraping {name}: {ex.Message}");
-                    results[name] = failResult;
-                }
-                return results;
             }
         }
     }

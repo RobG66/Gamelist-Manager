@@ -1,5 +1,3 @@
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -384,7 +382,7 @@ public partial class MainWindowViewModel
             var matchedSystem = Systems.FirstOrDefault(s => string.Equals(s.Name, systemName, FilePathHelper.PathComparison));
             if (matchedSystem == null)
             {
-                var logo = TryLoadSystemLogo(systemName, 130);
+                var logo = SystemLogoLoader.Load(systemName, 130);
                 matchedSystem = new SystemItem { Name = systemName, GamelistPath = gamelistPath, Logo = logo };
             }
 
@@ -461,7 +459,7 @@ public partial class MainWindowViewModel
                 {
                     Name = name,
                     FolderPath = Path.Combine(scanFolder, name),
-                    Logo = TryLoadSystemLogo(name, 90),
+                    Logo = SystemLogoLoader.Load(name, SystemPickerItem.LogoDecodeWidth),
                     HasGamelist = File.Exists(Path.Combine(SettingsState.Instance.RootGamelistFolder!, name, "gamelist.xml"))
                 })
                 .ToList());
@@ -505,7 +503,7 @@ public partial class MainWindowViewModel
         });
 
         foreach (var (name, path) in found)
-            Systems.Add(new SystemItem { Name = name, GamelistPath = path, Logo = TryLoadSystemLogo(name, 90) });
+            Systems.Add(new SystemItem { Name = name, GamelistPath = path, Logo = SystemLogoLoader.Load(name, 90) });
 
         IsSystemsMenuEnabled = Systems.Count > 0;
 
@@ -623,7 +621,7 @@ public partial class MainWindowViewModel
             var matchedSystem = Systems.FirstOrDefault(s => string.Equals(s.GamelistPath, filePath, FilePathHelper.PathComparison));
             if (matchedSystem == null)
             {
-                var logo = TryLoadSystemLogo(systemName, 130);
+                var logo = SystemLogoLoader.Load(systemName, 130);
                 matchedSystem = new SystemItem { Name = systemName, GamelistPath = filePath, Logo = logo };
             }
 
@@ -674,28 +672,6 @@ public partial class MainWindowViewModel
             FileStatusText = filePath;
             LastModifiedText = string.Empty;
         }
-    }
-
-    private static Bitmap? TryLoadSystemLogo(string systemName, int width)
-    {
-        try
-        {
-            var uri = new Uri($"avares://Gamelist_Manager/Assets/Systems/{systemName}.png");
-            using var stream = AssetLoader.Open(uri);
-            return Bitmap.DecodeToWidth(stream, width);
-        }
-        catch { return null; }
-    }
-
-    private static Bitmap? TryLoadSystemLogoFullSize(string systemName)
-    {
-        try
-        {
-            var uri = new Uri($"avares://Gamelist_Manager/Assets/Systems/{systemName}.png");
-            using var stream = AssetLoader.Open(uri);
-            return new Bitmap(stream);
-        }
-        catch { return null; }
     }
 
     private static string? CreateBackupBeforeSave(string gamelistPath, string systemName)

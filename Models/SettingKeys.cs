@@ -111,17 +111,15 @@ public static class SettingKeys
     #region Scraper Options
 
     public static readonly SettingDef<int> ScraperConfigSave = new(ScraperOptionsSection, "ScraperConfigSave", 0);
-    public static readonly SettingDef<int> BatchProcessingMaximum = new(ScraperOptionsSection, "BatchProcessingMaximum", 300);
     public static readonly SettingDef<int> ConcurrencyOverride = new(ScraperOptionsSection, "ConcurrencyOverride", 1);
     public static readonly SettingDef<bool> VerifyDownloadedImages = new(ScraperOptionsSection, "VerifyDownloadedImages", true);
-    public static readonly SettingDef<bool> BatchProcessing = new(ScraperOptionsSection, "BatchProcessing", true);
     public static readonly SettingDef<bool> ShowLogTimestamp = new(ScraperOptionsSection, "ShowLogTimestamp", false);
     public static readonly SettingDef<bool> OverrideConcurrency = new(ScraperOptionsSection, "OverrideConcurrency", false);
     public static readonly SettingDef<bool> RemoveZzzNotGamePrefix = new(ScraperOptionsSection, "RemoveZzzNotGamePrefix", true);
     public static readonly SettingDef<bool> LogToDisk = new(ScraperOptionsSection, "LogToDisk", false);
     public static readonly SettingDef<bool> ScreenScraperGenreEnglish = new(ScraperOptionsSection, $"{ScraperRegistry.ScreenScraper.Name}_GenreEnglish", false);
     public static readonly SettingDef<bool> ScreenScraperAnyMedia = new(ScraperOptionsSection, $"{ScraperRegistry.ScreenScraper.Name}_AnyMedia", true);
-    public static readonly SettingDef<bool> ScreenScraperNamesLanguageFirst = new(ScraperOptionsSection, $"{ScraperRegistry.ScreenScraper.Name}_NamesLanguageFirst", false);
+    public static readonly SettingDef<string> ScreenScraperNamePriority = new(ScraperOptionsSection, $"{ScraperRegistry.ScreenScraper.Name}_NamePriority", nameof(GameNamePriority.RomRegion));
     public static readonly SettingDef<bool> ScreenScraperMediaRegionFirst = new(ScraperOptionsSection, $"{ScraperRegistry.ScreenScraper.Name}_MediaRegionFirst", false);
     public static readonly SettingDef<string> SelectedScraper = new(ScraperOptionsSection, "SelectedScraper", "");
     public static readonly SettingDef<string> ScreenScraperLanguage = new(ScraperOptionsSection, $"{ScraperRegistry.ScreenScraper.Name}_Language", "English (en)");
@@ -134,6 +132,7 @@ public static class SettingKeys
     #region Advanced
 
     public static readonly SettingDef<int> MaxUndo = new(AdvancedSection, "MaxUndo", 5);
+    public static readonly SettingDef<bool> IgnoreRomsInM3uPlaylists = new(AdvancedSection, "IgnoreRomsInM3uPlaylists", true);
     public static readonly SettingDef<int> SearchDepth = new(AdvancedSection, "SearchDepth", 2);
     public static readonly SettingDef<int> RecentFilesCount = new(AdvancedSection, "RecentFilesCount", 15);
     public static readonly SettingDef<int> LogVerbosity = new(AdvancedSection, "LogVerbosity", 1);
@@ -195,15 +194,15 @@ public static class SettingKeys
         CheckForNewAndMissingGamesOnLoad, UseSimpleSystemPicker, SaveWindowState,
 
         // Scraper Options
-        VerifyDownloadedImages, BatchProcessing, ShowLogTimestamp, LogToDisk,
+        VerifyDownloadedImages, ShowLogTimestamp, LogToDisk,
         OverrideConcurrency, ConcurrencyOverride,
         SelectedScraper, ScraperConfigSave, RemoveZzzNotGamePrefix,
         ScreenScraperLanguage, ScreenScraperPrimaryRegion, ScreenScraperGenreEnglish,
-        ScreenScraperAnyMedia, ScreenScraperNamesLanguageFirst, ScreenScraperMediaRegionFirst,
-        ScreenScraperRegionFallback, BatchProcessingMaximum,
+        ScreenScraperAnyMedia, ScreenScraperNamePriority, ScreenScraperMediaRegionFirst,
+        ScreenScraperRegionFallback,
 
         // Advanced
-        MaxUndo, SearchDepth, RecentFilesCount, LogVerbosity, Volume,
+        MaxUndo, SearchDepth, IgnoreRomsInM3uPlaylists, RecentFilesCount, LogVerbosity, Volume,
 
         // Connection
         HostName, UserID, Password,

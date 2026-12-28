@@ -14,13 +14,20 @@
 		WindowStartupLocation="CenterOwner"
 		CanResize="True">
 
+	<Window.Resources>
+		<x:String x:Key="SearchDepthTip">Choose how many subfolder levels to scan for new ROMs.&#10;0 scans only the ROM folder. The default is 2.</x:String>
+		<x:String x:Key="ScraperLanguageTip">Choose the preferred language for descriptions and other text.&#10;Game name priority controls when ScreenScraper tries this language for titles.</x:String>
+		<x:String x:Key="PrimaryRegionTip">ScreenScraper tries this region before the fallback regions.&#10;Game names and media each have their own priority setting.</x:String>
+		<x:String x:Key="GameNamePriorityTip">Only the game name is affected.&#10;&#10;ROM region first (default)&#10;Try the ROM region, your configured regions, then the language.&#10;Without a ROM region, try the language first.&#10;&#10;Selected language first&#10;Try the language, then the ROM region, then your configured regions.&#10;&#10;Primary region first&#10;Try the primary region, fallbacks, ROM region, then language.</x:String>
+		<x:String x:Key="FallbackRegionsTip">After the primary region, try these regions from top to bottom.&#10;Use the up and down arrows to change the order for names and media.</x:String>
+	</Window.Resources>
+
 	<Grid>
 		<Grid.RowDefinitions>
 			<RowDefinition Height="Auto"/>
 			<RowDefinition Height="*"/>
 			<RowDefinition Height="Auto"/>
 		</Grid.RowDefinitions>
-
 
 		<!-- Tab Control -->
 		<TabControl x:Name="MainTabControl" Grid.Row="1" Margin="8,4,8,4" FontSize="{DynamicResource GlobalFontSize}">
@@ -195,7 +202,7 @@
 									<CheckBox IsChecked="{Binding IgnoreDuplicates}" Content="Ignore Duplicates" Margin="0,4,4,2"
 											  ToolTip.Tip="Skip entries with duplicate ROM paths when loading a gamelist."/>
 									<CheckBox IsChecked="{Binding CheckForNewAndMissingGamesOnLoad}" Content="Check New / Missing" Margin="0,4,4,2"
-											  ToolTip.Tip="Automatically check for new and missing items when loading a gamelist."/>
+											  ToolTip.Tip="When you open a gamelist, look for new ROMs and missing files.&#10;You can review the results before adding any games."/>
 									<CheckBox IsChecked="{Binding UseSimpleSystemPicker}" Content="Use Flyout System Picker" Margin="0,4,4,2"
 											  ToolTip.Tip="When checked, a simple menu is used for selecting systems."/>
 									<CheckBox IsChecked="{Binding SaveWindowState}" Content="Save Window State" Margin="0,4,4,2"
@@ -220,9 +227,9 @@
 									</StackPanel>
 									<StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal">
 										<TextBlock Text="New File Search Depth:" VerticalAlignment="Center" Margin="10,0,5,0"
-												   ToolTip.Tip="How many directory levels deep to search for gamelist.xml files when browsing for a new file. (Default: 2)"/>
+												   ToolTip.Tip="{StaticResource SearchDepthTip}"/>
 										<TextBox Text="{Binding SearchDepth}" MaxLength="1" Width="5"
-												 ToolTip.Tip="How many directory levels deep to search for gamelist.xml files when browsing for a new file. (Default: 2)"/>
+												 ToolTip.Tip="{StaticResource SearchDepthTip}"/>
 									</StackPanel>
 									<StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal">
 										<TextBlock Text="Max Recent Files:" VerticalAlignment="Center" Margin="10,0,5,0"
@@ -230,6 +237,10 @@
 										<TextBox Text="{Binding RecentFilesCount}" MaxLength="2"
 												 ToolTip.Tip="Maximum number of recently opened files shown in the File menu. (Default: 15)"/>
 									</StackPanel>
+									<CheckBox Grid.Row="1" Grid.ColumnSpan="3" Margin="0,4,4,2"
+									          IsChecked="{Binding IgnoreRomsInM3uPlaylists}"
+									          Content="Ignore ROMs referenced by M3U playlists"
+									          ToolTip.Tip="Find New Items lists the playlist and skips its individual discs.&#10;This also applies when opening a gamelist. Existing entries stay unchanged.&#10;Clear this option to list individual discs as new games."/>
 									<StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,10,0,0">
 										<TextBlock Text="Volume:" VerticalAlignment="Center" Margin="0,0,5,0"
 												   ToolTip.Tip="Default playback volume for video previews in the media viewer (0 = mute, 100 = full)."/>
@@ -528,27 +539,6 @@
 							</StackPanel>
 						</Border>
 
-
-						<!-- ArcadeDB Options -->
-						<Border BorderThickness="1" CornerRadius="4" Padding="8"
-								Background="{DynamicResource CardBackground}"
-								BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-								IsVisible="{Binding IsSetupArcadeDB}">
-							<StackPanel Spacing="5">
-								<Border BorderBrush="{DynamicResource SystemAccentColor}" BorderThickness="0,0,0,1" Padding="0,0,0,4" Margin="0,0,0,4">
-									<TextBlock Text="Batch Scraping" FontWeight="Bold" FontSize="{DynamicResource GlobalHeaderFontSize}" Foreground="{DynamicResource AccentTextBrush}"/>
-								</Border>
-								<CheckBox IsChecked="{Binding BatchProcessing}" Content="Enable Batch Scraping"
-										  ToolTip.Tip="Process multiple games in a single scraping session rather than one at a time. Faster for large collections but uses more resources."/>
-								<Grid ColumnDefinitions="Auto,80,*">
-									<TextBlock Grid.Column="0" Text="Max Batch:" VerticalAlignment="Center" Margin="0,0,6,0"
-											   ToolTip.Tip="Maximum number of games to include in a single batch scrape operation. Lower values reduce the risk of timeouts or rate limiting."/>
-									<TextBox Grid.Column="1" Text="{Binding MaxBatch}" MaxLength="4"
-											 ToolTip.Tip="Maximum number of games to include in a single batch scrape operation. Lower values reduce the risk of timeouts or rate limiting."/>
-								</Grid>
-							</StackPanel>
-						</Border>
-
 						<!-- Credentials -->
 						<Border BorderThickness="1" CornerRadius="4" Padding="8"
 								Background="{DynamicResource CardBackground}"
@@ -603,26 +593,32 @@
 								<StackPanel Orientation="Horizontal" Spacing="12">
 									<StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 										<TextBlock Text="Language:" VerticalAlignment="Center"
-												   ToolTip.Tip="The language to request for game descriptions and metadata returned by ScreenScraper."/>
+												   ToolTip.Tip="{StaticResource ScraperLanguageTip}"/>
 										<ComboBox ItemsSource="{Binding ScraperLanguages}" SelectedItem="{Binding SelectedScraperLanguage}" MinWidth="120"
-												  ToolTip.Tip="The language to request for game descriptions and metadata returned by ScreenScraper."/>
+												  ToolTip.Tip="{StaticResource ScraperLanguageTip}"/>
 									</StackPanel>
 									<StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 										<TextBlock Text="Primary Region:" VerticalAlignment="Center"
-												   ToolTip.Tip="The preferred region for media assets (e.g. box covers, screenshots). Media from this region will be downloaded first when available."/>
+												   ToolTip.Tip="{StaticResource PrimaryRegionTip}"/>
 										<ComboBox ItemsSource="{Binding ScraperPrimaryRegions}" SelectedItem="{Binding SelectedScraperPrimaryRegion}" MinWidth="120"
-												  ToolTip.Tip="The preferred region for media assets (e.g. box covers, screenshots). Media from this region will be downloaded first when available."/>
+												  ToolTip.Tip="{StaticResource PrimaryRegionTip}"/>
 									</StackPanel>
 								</StackPanel>
-								<UniformGrid Rows="3" Columns="2" RowSpacing="5" ColumnSpacing="5" Margin="0,5">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+								    <TextBlock Text="Game name priority:" VerticalAlignment="Center"
+								              ToolTip.Tip="{StaticResource GameNamePriorityTip}"/>
+								    <ComboBox ItemsSource="{x:Static viewModels:SettingsViewModel.NamePriorities}"
+								              SelectedItem="{Binding SelectedNamePriority, Mode=TwoWay}"
+								              MinWidth="190"
+								              ToolTip.Tip="{StaticResource GameNamePriorityTip}"/>
+								</StackPanel>
+								<UniformGrid Rows="2" Columns="2" RowSpacing="5" ColumnSpacing="5" Margin="0,5">
 									<CheckBox Content="Always scrape genre in English" IsChecked="{Binding ScraperGenreAlwaysEnglish}"
 											  ToolTip.Tip="EmulationStation built-in collections are based on English genres. Enable this to ensure genres are always saved in English regardless of the selected language."/>
 									<CheckBox Content="Scrape any available media" IsChecked="{Binding ScraperScrapeAnyMedia}"
 											  ToolTip.Tip="When no media is found for primary or fallback regions, download whatever is available from any region rather than leaving the field empty."/>
-									<CheckBox Content="Scrape names by language first" IsChecked="{Binding ScraperNamesLanguageFirst}"
-											  ToolTip.Tip="When enabled, the selected language is always checked first when retrieving game names, overriding the ROM filename's detected region. When disabled, the ROM region takes priority."/>
 									<CheckBox Content="Scrape media by user region first" IsChecked="{Binding ScraperMediaRegionFirst}"
-											  ToolTip.Tip="When enabled, searches for media using your configured regions first, then the ROM filename region. When disabled, the ROM filename region takes priority first."/>
+											  ToolTip.Tip="Checked: try the primary region and its fallbacks before the ROM region.&#10;Unchecked: try the ROM region first. Game names are unaffected."/>
 									<CheckBox Content="Remove ZZZ(notgame): from names" IsChecked="{Binding RemoveZzzNotGamePrefix}"
 											  ToolTip.Tip="When enabled, the ZZZ(notgame): prefix is always removed from names"/>
 
@@ -650,11 +646,11 @@
 									</StackPanel>
 									<StackPanel Grid.Column="2" Spacing="3">
 										<TextBlock Text="Fallback Regions" FontWeight="SemiBold"
-												   ToolTip.Tip="Regions tried in order when media is not found for the primary region. The primary region is always checked first."/>
+												   ToolTip.Tip="{StaticResource FallbackRegionsTip}"/>
 										<Border BorderThickness="1" BorderBrush="{DynamicResource SystemAccentColor}">
 											<ListBox ItemsSource="{Binding ScraperFallbackRegions}" SelectedItem="{Binding SelectedScraperFallbackRegion}" Height="150"
 													 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-													 ToolTip.Tip="Regions tried in order when media is not available for the primary region. Use the arrows to reorder the priority."/>
+													 ToolTip.Tip="{StaticResource FallbackRegionsTip}"/>
 										</Border>
 										<StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,3,0,0">
 											<Button Classes="transparentbutton" Command="{Binding MoveScraperRegionUpCommand}" Width="26" Margin="0,0,6,0"
@@ -670,7 +666,7 @@
 										</StackPanel>
 									</StackPanel>
 								</Grid>
-								<TextBlock Text="Primary region is always first when scraping" FontStyle="Italic" FontSize="{DynamicResource GlobalSmallFontSize}" HorizontalAlignment="Center"/>
+								<TextBlock Text="Name and media priorities are set separately." FontStyle="Italic" FontSize="{DynamicResource GlobalSmallFontSize}" HorizontalAlignment="Center"/>
 							</StackPanel>
 						</Border>
 					</StackPanel>

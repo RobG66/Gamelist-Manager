@@ -55,7 +55,6 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private bool _rememberAutosize;
     [ObservableProperty] private bool _enableDelete;
     [ObservableProperty] private bool _ignoreDuplicates;
-    [ObservableProperty] private bool _batchProcessing;
     [ObservableProperty] private bool _removeZzzNotGamePrefix;
     [ObservableProperty] private bool _useSimpleSystemPicker;
     [ObservableProperty] private bool _saveWindowState;
@@ -65,8 +64,8 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] private int _scraperConfigSaveIndex;
     [ObservableProperty] private int _maxUndo;
-    [ObservableProperty] private int _maxBatch;
     [ObservableProperty] private int _searchDepth;
+    [ObservableProperty] private bool _ignoreRomsInM3uPlaylists;
     [ObservableProperty] private int _recentFilesCount;
     [ObservableProperty] private double _defaultVolume;
     [ObservableProperty] private int _logVerbosityIndex;
@@ -135,7 +134,6 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
                                or nameof(SelectedSetupScraperIndex)
                                or nameof(IsSetupScreenScraper)
                                or nameof(IsSetupRequiresCredentials)
-                               or nameof(IsSetupArcadeDB)
                                or nameof(ScraperUsername)
                                or nameof(ScraperPassword)
                                or nameof(ShowScraperPassword))
@@ -190,7 +188,6 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         EnableDelete = _settingsState.EnableDelete;
         RemoveZzzNotGamePrefix = _settingsState.RemoveZzzNotGamePrefix;
         IgnoreDuplicates = _settingsState.IgnoreDuplicates;
-        BatchProcessing = _settingsState.BatchProcessing;
         ShowLogTimestamp = _settingsState.ShowLogTimestamp;
         LogToDisk = _settingsState.LogToDisk;
         CheckForNewAndMissingGamesOnLoad = _settingsState.CheckForNewAndMissingGamesOnLoad;
@@ -199,9 +196,9 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
 
         ScraperConfigSaveIndex = _settingsState.ScraperConfigSave;
         MaxUndo = _settingsState.MaxUndo;
+        IgnoreRomsInM3uPlaylists = _settingsState.IgnoreRomsInM3uPlaylists;
         SearchDepth = _settingsState.SearchDepth;
         RecentFilesCount = _settingsState.RecentFilesCount;
-        MaxBatch = _settingsState.MaxBatch;
         DefaultVolume = _settingsState.DefaultVolume;
         LogVerbosityIndex = _settingsState.LogVerbosity;
 
@@ -240,7 +237,6 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             EsDeRoot = _settingsState.EsDeRoot;
             EsDeMediaBase = _settingsState.RootMediaFolder ?? string.Empty;
         }
-
 
         SettingsChanged = false;
     }
@@ -286,6 +282,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             {
                 [SettingKeys.MaxUndo.Key] = MaxUndo.ToString(),
                 [SettingKeys.SearchDepth.Key] = SearchDepth.ToString(),
+                [SettingKeys.IgnoreRomsInM3uPlaylists.Key] = IgnoreRomsInM3uPlaylists.ToString(),
                 [SettingKeys.RecentFilesCount.Key] = RecentFilesCount.ToString(),
                 [SettingKeys.LogVerbosity.Key] = LogVerbosityIndex.ToString(),
                 [SettingKeys.Volume.Key] = DefaultVolume.ToString(System.Globalization.CultureInfo.InvariantCulture)
@@ -326,7 +323,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             CredentialHelper.SaveCredentials(SetupScraperName, ScraperUsername, ScraperPassword);
         }
 
-        if (IsSetupScreenScraper)
+        if (_screenScraperOptionsVisited || IsSetupScreenScraper)
         {
             settings[SettingKeys.ScraperOptionsSection] = new()
             {
@@ -334,13 +331,12 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
                 [SettingKeys.ScreenScraperPrimaryRegion.Key] = SelectedScraperPrimaryRegion ?? string.Empty,
                 [SettingKeys.ScreenScraperGenreEnglish.Key] = ScraperGenreAlwaysEnglish.ToString(),
                 [SettingKeys.ScreenScraperAnyMedia.Key] = ScraperScrapeAnyMedia.ToString(),
-                [SettingKeys.ScreenScraperNamesLanguageFirst.Key] = ScraperNamesLanguageFirst.ToString(),
+                [SettingKeys.ScreenScraperNamePriority.Key] = SelectedNamePriority.Value.ToString(),
                 [SettingKeys.ScreenScraperMediaRegionFirst.Key] = ScraperMediaRegionFirst.ToString(),
                 [SettingKeys.ScreenScraperRegionFallback.Key] = JsonSerializer.Serialize(ScraperFallbackRegions.ToList()),
                 [SettingKeys.RemoveZzzNotGamePrefix.Key] = RemoveZzzNotGamePrefix.ToString(),
                 [SettingKeys.ScraperConfigSave.Key] = ScraperConfigSaveIndex.ToString(),
                 [SettingKeys.VerifyDownloadedImages.Key] = VerifyImageDownloads.ToString(),
-                [SettingKeys.BatchProcessing.Key] = BatchProcessing.ToString(),
                 [SettingKeys.ShowLogTimestamp.Key] = ShowLogTimestamp.ToString(),
                 [SettingKeys.LogToDisk.Key] = LogToDisk.ToString(),
                 [SettingKeys.OverrideConcurrency.Key] = OverrideConcurrency.ToString(),
@@ -354,15 +350,12 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
                 [SettingKeys.RemoveZzzNotGamePrefix.Key] = RemoveZzzNotGamePrefix.ToString(),
                 [SettingKeys.ScraperConfigSave.Key] = ScraperConfigSaveIndex.ToString(),
                 [SettingKeys.VerifyDownloadedImages.Key] = VerifyImageDownloads.ToString(),
-                [SettingKeys.BatchProcessing.Key] = BatchProcessing.ToString(),
                 [SettingKeys.ShowLogTimestamp.Key] = ShowLogTimestamp.ToString(),
                 [SettingKeys.LogToDisk.Key] = LogToDisk.ToString(),
                 [SettingKeys.OverrideConcurrency.Key] = OverrideConcurrency.ToString(),
                 [SettingKeys.ConcurrencyOverride.Key] = ConcurrencyOverride.ToString(),
             };
         }
-
-        settings[SettingKeys.ScraperOptionsSection][SettingKeys.BatchProcessingMaximum.Key] = MaxBatch.ToString();
 
         settings[SettingKeys.ProfileSection] = new()
         {

@@ -1,6 +1,6 @@
 # Light-theme system logos
 
-These 68 light-theme variants are derived from the PNG logos in the parent directory. Only the picker uses these variants, and only in the light theme. Dark mode uses the original artwork unless a matching variant exists in `../Dark/`. When no variant exists for the active theme, the picker uses the original artwork.
+These 68 light-theme variants are derived from the PNG logos in the parent directory. The system picker and main window use these variants, and only in the light theme. Dark mode uses the original artwork unless a matching variant exists in `../Dark/`. When no variant exists for the active theme, both views use the original artwork.
 
 The initial 57 variants have only white or near-white nontransparent source pixels (RGB channels of at least 245). Those variants set RGB to black. All variants preserve the original dimensions and alpha channel exactly, including antialiasing.
 

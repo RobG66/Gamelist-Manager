@@ -18,6 +18,7 @@ public partial class SettingsViewModel
 
     private static readonly string DefaultFallbackJson = SettingKeys.ScreenScraperRegionFallback.Default;
     private bool _credentialsDirty;
+    private bool _screenScraperOptionsVisited;
     private string SetupScraperName => GetSetupScraperName(SelectedSetupScraperIndex);
 
     private static string GetSetupScraperName(int index) => index switch
@@ -35,7 +36,6 @@ public partial class SettingsViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSetupScreenScraper))]
     [NotifyPropertyChangedFor(nameof(IsSetupRequiresCredentials))]
-    [NotifyPropertyChangedFor(nameof(IsSetupArcadeDB))]
     private int _selectedSetupScraperIndex;
 
     [ObservableProperty]
@@ -48,7 +48,7 @@ public partial class SettingsViewModel
     [ObservableProperty] private string? _selectedScraperPrimaryRegion;
     [ObservableProperty] private bool _scraperGenreAlwaysEnglish;
     [ObservableProperty] private bool _scraperScrapeAnyMedia;
-    [ObservableProperty] private bool _scraperNamesLanguageFirst;
+    [ObservableProperty] private NamePriorityOption _selectedNamePriority = NamePriorities[0];
     [ObservableProperty] private bool _scraperMediaRegionFirst;
     [ObservableProperty] private string? _selectedScraperAvailableRegion;
     [ObservableProperty] private string? _selectedScraperFallbackRegion;
@@ -58,6 +58,18 @@ public partial class SettingsViewModel
 
     #region Public Properties
 
+    public sealed record NamePriorityOption(GameNamePriority Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    public static IReadOnlyList<NamePriorityOption> NamePriorities { get; } =
+    [
+        new(GameNamePriority.RomRegion, "ROM region first"),
+        new(GameNamePriority.SelectedLanguage, "Selected language first"),
+        new(GameNamePriority.PrimaryRegion, "Primary region first")
+    ];
+
     public ObservableCollection<string> ScraperLanguages { get; } = new();
     public ObservableCollection<string> ScraperPrimaryRegions { get; } = new();
     public ObservableCollection<string> ScraperAvailableRegions { get; } = new();
@@ -65,7 +77,6 @@ public partial class SettingsViewModel
 
     public bool IsSetupScreenScraper => SelectedSetupScraperIndex == 2;
     public bool IsSetupRequiresCredentials => SelectedSetupScraperIndex > 0;
-    public bool IsSetupArcadeDB => SelectedSetupScraperIndex == 0;
 
     #endregion
 
@@ -90,8 +101,8 @@ public partial class SettingsViewModel
         try
         {
             LoadScraperCredentials();
-            if (IsSetupScreenScraper)
-                LoadRegionsAndLanguages();
+            // Options are loaded with the profile. Switching providers must retain pending edits.
+            _screenScraperOptionsVisited |= IsSetupScreenScraper;
         }
 
         finally { _isProfileLoading = false; }
@@ -167,7 +178,8 @@ public partial class SettingsViewModel
 
         ScraperGenreAlwaysEnglish = settings.GetBool(SettingKeys.ScreenScraperGenreEnglish);
         ScraperScrapeAnyMedia = settings.GetBool(SettingKeys.ScreenScraperAnyMedia);
-        ScraperNamesLanguageFirst = settings.GetBool(SettingKeys.ScreenScraperNamesLanguageFirst);
+        _screenScraperOptionsVisited = IsSetupScreenScraper;
+        SelectedNamePriority = NamePriorities.First(option => option.Value == _settingsState.ScreenScraperNamePriority);
         ScraperMediaRegionFirst = settings.GetBool(SettingKeys.ScreenScraperMediaRegionFirst);
 
         LoadScraperFallbackRegions();

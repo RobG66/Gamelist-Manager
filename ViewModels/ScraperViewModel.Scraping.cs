@@ -46,10 +46,8 @@ public partial class ScraperViewModel
 
         var currentSystem = _sessionState.CurrentSystem;
         var currentScraper = CurrentScraper;
-        var maxBatch = _settingsState.MaxBatch;
         var removeZzzNotGamePrefix = _settingsState.RemoveZzzNotGamePrefix;
         var logVerbosity = _settingsState.LogVerbosity;
-        var batchProcessing = _settingsState.BatchProcessing;
         var verifyImageDownloads = _settingsState.VerifyImageDownloads;
         var overrideConcurrency = _settingsState.OverrideConcurrency;
         var concurrencyOverride = _settingsState.ConcurrencyOverride;
@@ -77,7 +75,6 @@ public partial class ScraperViewModel
                 elementsToScrape);
 
             baseParameters.LogVerbosity = logVerbosity;
-            baseParameters.BatchProcessing = batchProcessing;
             baseParameters.OverwriteName = OverwriteName;
             baseParameters.OverwriteMetadata = OverwriteMetadata;
             baseParameters.OverwriteMedia = OverwriteMedia;
@@ -118,7 +115,6 @@ public partial class ScraperViewModel
 
             bool completed = await scraperService.RunScrapeAsync(
                 baseParameters, rowsToScrape,
-                maxBatch,
                 new ScrapingCallbacks(
                     OnProgress: (current, total, item) =>
                     {

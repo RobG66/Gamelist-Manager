@@ -104,8 +104,8 @@ public partial class MediaPreviewViewModel
 
             if (success && data.Data.Count > 0)
             {
-                await scraperService.SaveScrapedDataAsync(SelectedGame, data, baseParameters);
-                _sessionState.IsDataChanged = true;
+                await scraperService.SaveScrapedDataAsync(SelectedGame, data, baseParameters,
+                    () => _sessionState.IsDataChanged = true);
                 SetScraperStatus(
                     !string.IsNullOrEmpty(itemLabel)
                         ? $"{itemLabel} rescrape complete."

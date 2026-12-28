@@ -40,7 +40,8 @@ namespace Gamelist_Manager.Classes.Api
             _devPassword = Gamelist_Manager.Services.Secrets.ScreenScraperDevPassword;
         }
 
-        private async Task<(bool Success, string Xml, string ErrorMessage)> FetchFromApi(string url, CancellationToken cancellationToken = default)
+        private async Task<(bool Success, string Xml, string ErrorMessage)> FetchFromApi(
+            string url, CancellationToken cancellationToken)
         {
             try
             {
@@ -49,19 +50,16 @@ namespace Gamelist_Manager.Classes.Api
                 string xml = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 return (true, xml, string.Empty);
             }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
             catch (HttpRequestException ex)
             {
-                int lastColon = ex.Message.LastIndexOf(':');
-                string reason = lastColon >= 0 ? ex.Message[(lastColon + 1)..].Trim() : ex.Message;
+                string reason = ex.StatusCode is { } status
+                    ? $"HTTP {(int)status} ({status})"
+                    : $"Network error ({ex.HttpRequestError})";
                 return (false, string.Empty, reason);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                return (false, string.Empty, $"Error fetching from API: {ex.Message}");
+                return (false, string.Empty, $"Error fetching from API: {ex.GetType().Name}");
             }
         }
 
@@ -149,14 +147,14 @@ namespace Gamelist_Manager.Classes.Api
             }
         }
 
-        public async Task<(bool Success, int MaxThreads, string ErrorMessage)> AuthenticateAsync(string userID, string userPassword)
+        public async Task<(bool Success, int MaxThreads, string ErrorMessage)> AuthenticateAsync(string userID, string userPassword, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(userID) || string.IsNullOrEmpty(userPassword))
                 return (false, 0, "User ID and password are required");
 
             string url = $"{ApiUrl}/ssuserInfos.php?devid={_devId}&devpassword={_devPassword}&softname={Software}&output=xml&ssid={Uri.EscapeDataString(userID)}&sspassword={Uri.EscapeDataString(userPassword)}";
 
-            var (success, xml, fetchError) = await FetchFromApi(url);
+            var (success, xml, fetchError) = await FetchFromApi(url, cancellationToken);
 
             if (!success || string.IsNullOrEmpty(xml))
                 return (false, 0, string.IsNullOrEmpty(fetchError) ? "Failed to retrieve authentication data" : fetchError);
@@ -197,7 +195,7 @@ namespace Gamelist_Manager.Classes.Api
             }
         }
 
-        private string BuildScrapeUrl(ScraperParameters parameters, string romName)
+        private async Task<string> BuildScrapeUrlAsync(ScraperParameters parameters, string romName, CancellationToken cancellationToken)
         {
             string baseUrl = $"{ApiUrl}/jeuInfos.php?devid={_devId}&devpassword={_devPassword}&softname={Software}&output=xml&ssid={Uri.EscapeDataString(parameters.UserID ?? string.Empty)}&sspassword={Uri.EscapeDataString(parameters.UserPassword ?? string.Empty)}&systemeid={parameters.SystemID}";
 
@@ -215,12 +213,12 @@ namespace Gamelist_Manager.Classes.Api
 
             if (fileSize > 1024 && fileSize <= 131072 * 1024 && !parameters.SkipMD5)
             {
-                string md5 = ChecksumHelper.CalculateMd5(parameters.RomFilePath);
+                var (md5, crc32) = await ChecksumHelper.CalculateChecksumsAsync(
+                    parameters.RomFilePath, cancellationToken).ConfigureAwait(false);
                 if (!string.IsNullOrEmpty(md5))
                 {
                     scrapInfo += $"&md5={md5}";
 
-                    string crc32 = ChecksumHelper.CalculateCrc32(parameters.RomFilePath);
                     if (!string.IsNullOrEmpty(crc32))
                         scrapInfo += $"&crc={crc32}";
                 }
@@ -567,7 +565,7 @@ namespace Gamelist_Manager.Classes.Api
                     return (false, data, messages, scrapeLimitProgress, scrapeLimitMax);
                 }
 
-                string url = BuildScrapeUrl(parameters, romName);
+                string url = await BuildScrapeUrlAsync(parameters, romName, cancellationToken);
                 var (success, apiXml, fetchError) = await FetchFromApi(url, cancellationToken);
 
                 if (!success)
@@ -739,20 +737,16 @@ namespace Gamelist_Manager.Classes.Api
             string? romRegion = RegionLanguageHelper.GetRegion(romFileName);
             var regionFallbacks = parameters.SSRegions ?? [];
 
-            // ROM region tag takes priority by default; user language leads when ScrapeNamesLanguageFirst is set
-            IEnumerable<string> searchOrder;
-            if (parameters.ScrapeNamesLanguageFirst)
+            // Preserve the original checkbox behavior, including language first on untagged ROMs.
+            // SSRegions starts with the chosen primary region, then the user's ordered fallbacks.
+            IEnumerable<string> rom = romRegion != null ? [romRegion] : [];
+            IEnumerable<string> searchOrder = parameters.NamePriority switch
             {
-                searchOrder = new List<string> { userLanguage }
-                    .Concat(romRegion != null ? new[] { romRegion } : [])
-                    .Concat(regionFallbacks);
-            }
-            else
-            {
-                searchOrder = romRegion != null
-                    ? new List<string> { romRegion }.Concat(regionFallbacks).Append(userLanguage)
-                    : new List<string> { userLanguage }.Concat(regionFallbacks);
-            }
+                GameNamePriority.PrimaryRegion => regionFallbacks.Concat(rom).Append(userLanguage),
+                GameNamePriority.SelectedLanguage => rom.Prepend(userLanguage).Concat(regionFallbacks),
+                _ when romRegion == null => regionFallbacks.Prepend(userLanguage),
+                _ => rom.Concat(regionFallbacks).Append(userLanguage)
+            };
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var uniqueOrder = searchOrder

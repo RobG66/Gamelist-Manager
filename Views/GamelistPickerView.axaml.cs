@@ -55,6 +55,16 @@ public partial class GamelistPickerView : Window
         base.OnKeyDown(e);
     }
 
+    private void OnGridSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (sender is Avalonia.Controls.Primitives.UniformGrid grid)
+        {
+            const double minimumTileWidth = 120;
+            grid.Columns = Math.Max(1, (int)((e.NewSize.Width + grid.ColumnSpacing) /
+                (minimumTileWidth + grid.ColumnSpacing)));
+        }
+    }
+
     internal void OnTileDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (sender is Control { DataContext: SystemPickerItem item })

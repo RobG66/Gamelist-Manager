@@ -438,6 +438,8 @@ public partial class MainWindowViewModel : ViewModelBase
         _sessionState.PropertyChanged -= OnSessionStatePropertyChanged;
         _settingsState.PropertyChanged -= OnSettingsStatePropertyChanged;
 
+        UpdateSystemLogo(null);
+
         // Dispose owned child VMs.
         DisposeMediaPreview();
         ScraperPanelViewModel?.Dispose();

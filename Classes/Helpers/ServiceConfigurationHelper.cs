@@ -34,7 +34,8 @@ namespace Gamelist_Manager.Classes.Helpers
             })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
             {
-                MaxConnectionsPerServer = 100
+                MaxConnectionsPerServer = 100,
+                UseCookies = true
             });
 
             services.AddHttpClient(HttpClientNames.MediaDrop, client =>

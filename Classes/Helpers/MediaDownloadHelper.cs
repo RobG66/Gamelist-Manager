@@ -57,13 +57,14 @@ namespace Gamelist_Manager.Classes.Helpers
 
                     string regionDisplay = !string.IsNullOrEmpty(mediaResult.Region) ? $" ({mediaResult.Region})" : string.Empty;
 
-                    bool downloadSuccess = await fileTransfer.DownloadFile(
+                    string? error = await fileTransfer.DownloadFileAsync(
                         verify: parameters.VerifyImageDownloads,
                         fileDownloadPath: fullPath,
                         url: url,
-                        bearerToken: parameters.UserAccessToken ?? string.Empty);
+                        bearerToken: parameters.UserAccessToken ?? string.Empty,
+                        cancellationToken: cancellationToken);
 
-                    if (downloadSuccess)
+                    if (error == null)
                     {
                         scrapedData.Data[mediaType] = fullPath;
                         recordDownload(mediaType);
@@ -71,7 +72,7 @@ namespace Gamelist_Manager.Classes.Helpers
                     }
                     else
                     {
-                        log?.Invoke($"{mediaType}{regionDisplay}: {Path.GetFileName(fullPath)}", LogLevel.Default, LogPrefix.Download, LogLevel.Error);
+                        log?.Invoke($"{mediaType}{regionDisplay}: {Path.GetFileName(fullPath)} ({error})", LogLevel.Default, LogPrefix.Download, LogLevel.Error);
                     }
                 }
                 catch (OperationCanceledException)

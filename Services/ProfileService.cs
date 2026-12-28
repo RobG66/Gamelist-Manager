@@ -340,6 +340,19 @@ namespace Gamelist_Manager.Services
                 var sections = IniFileService.ReadIniFile(profilePath);
                 var changed = false;
 
+                // Convert the old checkbox before default keys are added and obsolete keys removed.
+                if (sections.TryGetValue(SettingKeys.ScraperOptionsSection, out var options) &&
+                    !options.Keys.Contains(SettingKeys.ScreenScraperNamePriority.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    string legacyKey = $"{ScraperRegistry.ScreenScraper.Name}_NamesLanguageFirst";
+                    var legacy = options.FirstOrDefault(pair => pair.Key.Equals(legacyKey, StringComparison.OrdinalIgnoreCase));
+                    if (bool.TryParse(legacy.Value, out bool languageFirst) && languageFirst)
+                    {
+                        options[SettingKeys.ScreenScraperNamePriority.Key] = nameof(GameNamePriority.SelectedLanguage);
+                        changed = true;
+                    }
+                }
+
                 // Build the expected key/default map grouped by section from AllDefinitions.
                 var expectedBySection = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
                 foreach (var def in SettingKeys.AllDefinitions)

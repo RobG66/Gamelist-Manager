@@ -22,7 +22,6 @@ namespace Gamelist_Manager.Services
     {
         #region Constants
 
-        private const int BatchProcessingMinimum = 10;
         private const int TimeoutRetryCount = 5;
         private const double TimeoutRetryBaseDelaySeconds = 3.0;
         private const double TimeoutRetryMaxDelaySeconds = 12.0;
@@ -147,7 +146,8 @@ namespace Gamelist_Manager.Services
         public async Task SaveScrapedDataAsync(
             GameMetadataRow row,
             ScrapedGameData scrapedData,
-            ScraperParameters parameters)
+            ScraperParameters parameters,
+            Action? onDataChanged = null)
         {
             if (parameters.ElementsToScrape == null || scrapedData?.Data == null)
                 return;
@@ -179,15 +179,20 @@ namespace Gamelist_Manager.Services
             if (updates.Count == 0)
                 return;
 
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
             {
+                bool changed = false;
                 foreach (var (key, value) in updates)
                 {
                     var existing = row.GetValue(key)?.ToString();
-                    if (!string.Equals(existing, value, StringComparison.Ordinal))
-                        row.SetValue(key, value);
+                    if (string.Equals(existing, value, StringComparison.Ordinal))
+                        continue;
+                    row.SetValue(key, value);
+                    changed = true;
                 }
+                if (!changed) return;
                 row.NotifyDataChanged();
+                onDataChanged?.Invoke();
             }, Avalonia.Threading.DispatcherPriority.Background);
         }
 

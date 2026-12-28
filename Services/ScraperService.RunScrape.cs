@@ -1,3 +1,4 @@
+using Gamelist_Manager.Classes.Helpers;
 using Gamelist_Manager.Models;
 using System;
 using System.Collections.Generic;
@@ -14,25 +15,17 @@ namespace Gamelist_Manager.Services
         public async Task<bool> RunScrapeAsync(
             ScraperParameters baseParameters,
             IReadOnlyList<GameMetadataRow> rows,
-            int maxBatch,
             ScrapingCallbacks callbacks,
             CancellationToken cancellationToken)
         {
-            if (ScraperRegistry.Find(baseParameters.ScraperName)?.SupportsBatchProcessing == true
-                && baseParameters.BatchProcessing && rows.Count >= BatchProcessingMinimum)
-            {
-                baseParameters.ScrapeByCache = true;
-                await GetItemsInBatchModeAsync(
-                    baseParameters, maxBatch, rows,
-                    baseParameters.CacheFolder ?? string.Empty, cancellationToken);
-            }
-
-            BuildExistingMediaCache(baseParameters, cancellationToken);
+            // Snapshot the directory listing off the UI thread. Overwrite mode never consults it.
+            if (!baseParameters.OverwriteMedia)
+                await Task.Run(() => BuildExistingMediaCache(baseParameters, cancellationToken), cancellationToken);
 
             int maxConcurrency = baseParameters.MaxConcurrency;
-            if (maxConcurrency == 0)
+            if (maxConcurrency <= 0)
             {
-                Log("Max concurrency is 0, aborting.", LogLevel.Error);
+                Log("Max concurrency must be positive, aborting.", LogLevel.Error);
                 return false;
             }
 
@@ -49,8 +42,7 @@ namespace Gamelist_Manager.Services
             // steady-state pacing; this just softens the initial burst.
             // 
             // Optional user-tunable concurrency override is in Settings → Scraper Options
-            // → Override Concurrency. Retry-with-backoff (see ProcessRowAsync) catches
-            // any that slip through.
+            // → Override Concurrency. ProcessRowAsync retries network timeouts only.
             try
             {
                 foreach (var row in rows)
@@ -64,8 +56,12 @@ namespace Gamelist_Manager.Services
                     string romPath = row.GetValue(MetaDataKeys.path)?.ToString() ?? string.Empty;
                     callbacks.OnProgress(current, totalCount, Path.GetFileName(romPath));
 
+                    // Keep failures for WhenAll, but release completed rows during long runs.
+                    if (tasks.Count >= maxConcurrency * 2)
+                        tasks.RemoveAll(static task => task.IsCompletedSuccessfully);
+
                     tasks.Add(Task.Run(() => ProcessRowAsync(
-                        row, baseParameters, callbacks, semaphore, cancellationToken), cancellationToken));
+                        row, baseParameters, callbacks, semaphore, cancellationToken)));
                 }
 
                 completed = true;
@@ -81,7 +77,7 @@ namespace Gamelist_Manager.Services
                 catch (Exception ex) { Log($"Unexpected error during task completion: {ex.Message}", LogLevel.Error); }
             }
 
-            return completed;
+            return completed && !cancellationToken.IsCancellationRequested;
         }
 
         #endregion
@@ -112,8 +108,7 @@ namespace Gamelist_Manager.Services
 
                         if (success || data.Data.ContainsKey(nameof(MetaDataKeys.region)) || data.Data.ContainsKey(nameof(MetaDataKeys.lang)))
                         {
-                            await SaveScrapedDataAsync(row, data, baseParameters);
-                            callbacks.OnDataChanged?.Invoke();
+                            await SaveScrapedDataAsync(row, data, baseParameters, callbacks.OnDataChanged);
                         }
 
                         break;
@@ -137,7 +132,10 @@ namespace Gamelist_Manager.Services
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) { Log($"Error: {ex.Message}", LogLevel.Error); }
-            finally { semaphore.Release(); }
+            finally
+            {
+                semaphore.Release();
+            }
         }
 
         private static bool IsRetryableNetworkError(OperationCanceledException ex) =>

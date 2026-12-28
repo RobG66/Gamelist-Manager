@@ -3,11 +3,16 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:Gamelist_Manager.ViewModels"
+             xmlns:converters="using:Gamelist_Manager.Classes.Converters"
              xmlns:models="using:Gamelist_Manager.Models"
              mc:Ignorable="d" d:DesignWidth="850" d:DesignHeight="60"
              x:Class="Gamelist_Manager.Views.StatsFilterView"
              x:DataType="vm:MainWindowViewModel"
              FontSize="{DynamicResource GlobalFontSize}">
+
+    <UserControl.Resources>
+        <converters:SystemLogoThemeConverter x:Key="SystemLogoThemeConverter"/>
+    </UserControl.Resources>
 
     <UserControl.Styles>
         <Style Selector="ComboBox#GenreComboBox /template/ Popup">
@@ -24,11 +29,19 @@
         <Grid ColumnDefinitions="Auto,Auto,*">
             <!-- System Logo -->
             <Image Grid.Column="0"
-                   Source="{Binding SystemLogo}"
                    MaxHeight="46" MaxWidth="130"
                    Stretch="Uniform"
                    Margin="0,0,5,0"
-                   VerticalAlignment="Center"/>
+                   VerticalAlignment="Center">
+                <Image.Source>
+                    <MultiBinding Converter="{StaticResource SystemLogoThemeConverter}">
+                        <Binding Path="SystemLogo"/>
+                        <Binding Path="LightSystemLogo"/>
+                        <Binding Path="DarkSystemLogo"/>
+                        <Binding Path="$parent[Window].ActualThemeVariant"/>
+                    </MultiBinding>
+                </Image.Source>
+            </Image>
 
             <!-- Vertical separator -->
             <Border Grid.Column="1" Width="1" Background="{DynamicResource SystemControlForegroundBaseMediumLowBrush}" Opacity="0.4" Margin="0,2" VerticalAlignment="Stretch"/>

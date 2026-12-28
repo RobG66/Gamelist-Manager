@@ -1,6 +1,5 @@
 using Gamelist_Manager.Models;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Gamelist_Manager.Classes.Helpers
 {
@@ -14,12 +13,9 @@ namespace Gamelist_Manager.Classes.Helpers
             clone.ElementsToScrape = source.ElementsToScrape != null ? new List<string>(source.ElementsToScrape) : null;
             clone.MediaPaths = source.MediaPaths != null ? new Dictionary<string, string>(source.MediaPaths) : null;
             clone.MediaSuffixes = source.MediaSuffixes != null ? new Dictionary<string, (string, bool)>(source.MediaSuffixes) : null;
-            clone.ExistingMediaFiles = source.ExistingMediaFiles?.ToDictionary(
-                kvp => kvp.Key,
-                kvp => new HashSet<string>(kvp.Value, kvp.Value.Comparer));
-            clone.EmuMoviesMediaLists = source.EmuMoviesMediaLists.ToDictionary(
-                kvp => kvp.Key,
-                kvp => new List<string>(kvp.Value));
+            // Both media caches are populated before workers start. Keep each worker's
+            // map independent, but share the read-only lists used as search index keys.
+            clone.EmuMoviesMediaLists = new(source.EmuMoviesMediaLists, source.EmuMoviesMediaLists.Comparer);
 
             return clone;
         }

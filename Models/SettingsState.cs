@@ -58,8 +58,6 @@ namespace Gamelist_Manager.Models
 
             // Scraper Options
             VerifyImageDownloads = settingsService.GetBool(SettingKeys.VerifyDownloadedImages);
-            BatchProcessing = settingsService.GetBool(SettingKeys.BatchProcessing);
-            MaxBatch = settingsService.GetInt(SettingKeys.BatchProcessingMaximum);
             ShowLogTimestamp = settingsService.GetBool(SettingKeys.ShowLogTimestamp);
             OverrideConcurrency = settingsService.GetBool(SettingKeys.OverrideConcurrency);
             ConcurrencyOverride = settingsService.GetInt(SettingKeys.ConcurrencyOverride);
@@ -71,12 +69,15 @@ namespace Gamelist_Manager.Models
             ScreenScraperPrimaryRegion = settingsService.GetValue(SettingKeys.ScreenScraperPrimaryRegion);
             ScreenScraperGenreEnglish = settingsService.GetBool(SettingKeys.ScreenScraperGenreEnglish);
             ScreenScraperAnyMedia = settingsService.GetBool(SettingKeys.ScreenScraperAnyMedia);
-            ScreenScraperNamesLanguageFirst = settingsService.GetBool(SettingKeys.ScreenScraperNamesLanguageFirst);
+            var priority = settingsService.GetValue(SettingKeys.ScreenScraperNamePriority);
+            ScreenScraperNamePriority = Enum.TryParse<GameNamePriority>(priority, true, out var parsed) && Enum.IsDefined(parsed)
+                ? parsed : GameNamePriority.RomRegion;
             ScreenScraperMediaRegionFirst = settingsService.GetBool(SettingKeys.ScreenScraperMediaRegionFirst);
             ScreenScraperRegionFallback = settingsService.GetValue(SettingKeys.ScreenScraperRegionFallback);
 
             // Advanced
             MaxUndo = settingsService.GetInt(SettingKeys.MaxUndo);
+            IgnoreRomsInM3uPlaylists = settingsService.GetBool(SettingKeys.IgnoreRomsInM3uPlaylists);
             SearchDepth = settingsService.GetInt(SettingKeys.SearchDepth);
             RecentFilesCount = settingsService.GetInt(SettingKeys.RecentFilesCount);
             LogVerbosity = settingsService.GetInt(SettingKeys.LogVerbosity);
@@ -172,7 +173,6 @@ namespace Gamelist_Manager.Models
         #region Scraper Options
 
         [ObservableProperty] private bool _verifyImageDownloads;
-        [ObservableProperty] private bool _batchProcessing;
         [ObservableProperty] private bool _showLogTimestamp;
         [ObservableProperty] private bool _overrideConcurrency;
         [ObservableProperty] private int _concurrencyOverride;
@@ -184,7 +184,7 @@ namespace Gamelist_Manager.Models
         [ObservableProperty] private string _screenScraperPrimaryRegion = "";
         [ObservableProperty] private bool _screenScraperGenreEnglish;
         [ObservableProperty] private bool _screenScraperAnyMedia;
-        [ObservableProperty] private bool _screenScraperNamesLanguageFirst;
+        [ObservableProperty] private GameNamePriority _screenScraperNamePriority;
         [ObservableProperty] private bool _screenScraperMediaRegionFirst;
         [ObservableProperty] private string _screenScraperRegionFallback = "";
 
@@ -194,8 +194,8 @@ namespace Gamelist_Manager.Models
 
         [ObservableProperty] private int _maxUndo;
         [ObservableProperty] private int _searchDepth;
+        [ObservableProperty] private bool _ignoreRomsInM3uPlaylists;
         [ObservableProperty] private int _recentFilesCount;
-        [ObservableProperty] private int _maxBatch;
         [ObservableProperty] private int _logVerbosity;
         [ObservableProperty] private int _defaultVolume;
 

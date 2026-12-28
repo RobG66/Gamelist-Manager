@@ -58,7 +58,8 @@ public partial class MainWindowViewModel
         try
         {
             newFiles = await Task.Run(() =>
-                ScanForRoms(scanDir, extensions, mediaFolders, _settingsState.SearchDepth));
+                ScanForRoms(scanDir, extensions, mediaFolders, _settingsState.SearchDepth,
+                    _settingsState.IgnoreRomsInM3uPlaylists));
 
             newFiles = newFiles
                 .Where(f => !existingPaths.Contains(f))
@@ -209,11 +210,17 @@ public partial class MainWindowViewModel
         string rootDir,
         HashSet<string> extensions,
         HashSet<string> mediaFolders,
-        int maxDepth)
+        int maxDepth,
+        bool ignoreRomsInM3uPlaylists)
     {
         var results = new ConcurrentBag<string>();
+        var members = ignoreRomsInM3uPlaylists ? new HashSet<string>(FilePathHelper.PathComparer) : null;
 
         ScanDirectory(rootDir, maxDepth);
+
+        // Filter after traversal so playlist and disc discovery order does not matter.
+        if (members is { Count: > 0 })
+            return results.Where(path => !members.Contains(path)).ToList();
 
         return [.. results];
 
@@ -227,8 +234,13 @@ public partial class MainWindowViewModel
 
             foreach (var file in files)
             {
-                if (extensions.Contains(GetRomExtension(file)))
-                    results.Add(file);
+                string extension = GetRomExtension(file);
+                if (!extensions.Contains(extension))
+                    continue;
+
+                results.Add(file);
+                if (members != null && M3uPlaylistHelper.IsPlaylist(extension))
+                    M3uPlaylistHelper.AddMembers(file, members);
             }
 
             try { subDirs = Directory.GetDirectories(dir); }
