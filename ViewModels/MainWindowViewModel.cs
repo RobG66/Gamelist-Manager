@@ -118,6 +118,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             _selectedGames = value;
             _sessionState.SelectedItems = value;
+            if (ArticleScope == SelectedArticleScope) QueueArticlePreview();
             OnPropertyChanged();
             TriggerDebouncedSelectionChanged();
         }
@@ -132,6 +133,7 @@ public partial class MainWindowViewModel : ViewModelBase
         switch (e.PropertyName)
         {
             case nameof(SessionState.IsScraping):
+                QueueArticlePreview();
                 OnPropertyChanged(nameof(IsSaveEnabled));
                 OnPropertyChanged(nameof(IsGridSelectionLocked));
                 OnPropertyChanged(nameof(IsStatsCardEnabled));
@@ -141,6 +143,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsPersistentSelectionToggleEnabled));
                 break;
             case nameof(SessionState.IsBusy):
+                QueueArticlePreview();
                 OnPropertyChanged(nameof(IsBusy));
                 OnPropertyChanged(nameof(IsSaveEnabled));
                 OnPropertyChanged(nameof(IsEditToggleEnabled));
@@ -340,6 +343,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void OnGamesCollectionChanged()
     {
         if (_isLoadingData) return;
+        QueueArticlePreview();
         CalculateStatistics();
 
         if (!HasGameSelected && _games.Count > 0)
@@ -400,6 +404,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     internal void UnloadGamelist()
     {
+        IsArticlePanelVisible = false;
         _isLoadingData = true;
         _sourceCache.Clear();
         _isLoadingData = false;

@@ -369,6 +369,7 @@ public partial class MainWindowViewModel
 
             _sessionState.RefreshAvailableMedia();
 
+            IsArticlePanelVisible = false;
             _isLoadingData = true;
             _sourceCache.Clear();
             PopulateAvailableGenres();
@@ -609,6 +610,7 @@ public partial class MainWindowViewModel
                 _sessionState.CurrentMediaFolder is { } mediaDir)
                 await Task.Run(() => GamelistService.PopulateMediaPaths(loadedGames, mediaDir, _sessionState.CurrentRomFolder));
 
+            IsArticlePanelVisible = false;
             _isLoadingData = true;
             _sourceCache.Clear();
             _sourceCache.AddOrUpdate(loadedGames);

@@ -316,6 +316,13 @@
                                                                                           IsHitTestVisible="False"/>
                                                                 </MenuItem.Icon>
                                                         </MenuItem>
+                                                        <MenuItem Header="Reorder Title Articles"
+                                                                          Command="{Binding ToggleArticlePanelCommand}"
+                                                                          ToolTip.Tip="Move words like The, A, and An to the beginning or end of game names">
+                                                                <MenuItem.Icon>
+                                                                        <Image Source="/Assets/Icons/edit.png" Width="{DynamicResource GlobalMenuIconSize}" Height="{DynamicResource GlobalMenuIconSize}"/>
+                                                                </MenuItem.Icon>
+                                                        </MenuItem>
                                                         <MenuItem Header="Reset Selected Names"
                                                                           Command="{Binding ResetNamesCommand}"
                                                                           CommandParameter="selected"

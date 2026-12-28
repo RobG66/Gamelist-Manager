@@ -297,8 +297,9 @@
 										IsHitTestVisible="False"/>
 							</Grid>
 
-							<!-- Search/Replace Panel -->
+							<!-- Inline editing tools share the space below the grid. -->
 							<views:SearchReplaceView Grid.Row="1"/>
+							<views:ArticlePanelView Grid.Row="1" IsVisible="{Binding IsArticlePanelVisible}"/>
 
 						</Grid>
 

@@ -158,3 +158,4 @@ tests/*
 tests/Fixtures/*
 !tests/Fixtures/NoIntroParentClone.dat
 !tests/Test-EmuMovies.ps1
+!tests/Test-TitleArticles.ps1

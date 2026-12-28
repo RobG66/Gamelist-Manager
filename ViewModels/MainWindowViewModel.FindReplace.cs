@@ -75,6 +75,7 @@ public partial class MainWindowViewModel
     {
         if (!value) return;
 
+        IsArticlePanelVisible = false;
         FindText = string.Empty;
         ReplaceToText = string.Empty;
         SelectedFindColumn = null;

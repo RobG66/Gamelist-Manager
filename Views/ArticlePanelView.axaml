@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="clr-namespace:Gamelist_Manager.ViewModels"
+             x:Class="Gamelist_Manager.Views.ArticlePanelView"
+             x:DataType="viewModels:MainWindowViewModel">
+    <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+            BorderThickness="1" CornerRadius="4" Background="{DynamicResource PanelBackground}"
+            Margin="2.5,2.5,0,2.5" Padding="8,4">
+        <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="transparentbutton"
+                        Width="{DynamicResource GlobalIconButtonSize}" Height="{DynamicResource GlobalIconButtonSize}"
+                        Padding="0" Command="{Binding ToggleArticlePanelCommand}"
+                        ToolTip.Tip="Close panel" AutomationProperties.Name="Close article panel">
+                    <Image Source="/Assets/Buttons/close.png" Height="{DynamicResource GlobalIconSize}"/>
+                </Button>
+                <WrapPanel IsEnabled="{Binding IsEditToggleEnabled}">
+                    <TextBlock Text="Reorder title articles" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox ItemsSource="{x:Static viewModels:MainWindowViewModel.ArticleLanguages}"
+                              SelectedItem="{Binding ArticleLanguage, Mode=TwoWay}"
+                              ToolTip.Tip="Choose the language of the names to edit" AutomationProperties.Name="Language"
+                              VerticalAlignment="Center" Margin="0,2,6,2"/>
+                    <ComboBox ItemsSource="{Binding ArticleOptions}"
+                              SelectedItem="{Binding SelectedArticles, Mode=TwoWay}"
+                              ToolTip.Tip="{Binding SelectedArticles.Words}" AutomationProperties.Name="Articles to move"
+                              VerticalAlignment="Center" Margin="0,2,6,2"/>
+                    <ComboBox ItemsSource="{x:Static viewModels:MainWindowViewModel.ArticleDirections}"
+                              SelectedItem="{Binding ArticleDirection, Mode=TwoWay}"
+                              ToolTip.Tip="Where to place the article" AutomationProperties.Name="Direction"
+                              VerticalAlignment="Center" Margin="0,2,6,2"/>
+                    <ComboBox ItemsSource="{x:Static viewModels:MainWindowViewModel.ArticleScopes}"
+                              SelectedItem="{Binding ArticleScope, Mode=TwoWay}"
+                              ToolTip.Tip="All in grid respects filters. Entire gamelist includes filtered-out games."
+                              AutomationProperties.Name="Scope" VerticalAlignment="Center" Margin="0,2,6,2"/>
+                    <Button Classes="rounded green" Content="{Binding ArticleApplyLabel}" VerticalAlignment="Center"
+                            ToolTip.Tip="Apply every previewed name change in this scope"
+                            Command="{Binding ApplyArticlesCommand}"/>
+                </WrapPanel>
+            </DockPanel>
+            <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <TextBlock Text="Preview" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding ArticlePreviewText}" ToolTip.Tip="{Binding ArticlePreviewText}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Content="‹" Classes="rounded blue" IsVisible="{Binding CanBrowseArticles}"
+                            Width="{DynamicResource GlobalIconButtonSize}" FontSize="{DynamicResource GlobalFontSize}"
+                            Command="{Binding BrowseArticleCommand}" CommandParameter="previous"
+                            ToolTip.Tip="Previous change" AutomationProperties.Name="Previous change"/>
+                    <TextBlock Text="{Binding ArticlePosition}" VerticalAlignment="Center"/>
+                    <Button Content="›" Classes="rounded blue" IsVisible="{Binding CanBrowseArticles}"
+                            Width="{DynamicResource GlobalIconButtonSize}" FontSize="{DynamicResource GlobalFontSize}"
+                            Command="{Binding BrowseArticleCommand}" CommandParameter="next"
+                            ToolTip.Tip="Next change" AutomationProperties.Name="Next change"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>
